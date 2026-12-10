@@ -8,7 +8,9 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "test": "vitest run",
-    "validate": "node scripts/validate-content.mjs"
+    "validate": "node scripts/validate-content.mjs",
+    "media:publish": "node --env-file-if-exists=.env.local scripts/media-publish.mjs",
+    "media:optimize": "node scripts/optimize-images.mjs"
   },
   "dependencies": {
     "@vercel/analytics": "^1.5.0",

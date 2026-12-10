@@ -1,0 +1,110 @@
+# Publish photos/audio from Google Drive "VG Website/Publish" to Vercel Blob.
+# Inert until configured: needs secrets GDRIVE_SA_KEY + BLOB_READ_WRITE_TOKEN and the
+# repository variable GDRIVE_PUBLISH_FOLDER_ID (see docs/media-publishing.md).
+# Never add pull_request / pull_request_target triggers to this workflow (secrets).
+name: media-publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: only show what would change"
+        type: boolean
+        default: false
+      album:
+        description: "Only this album slug (optional, e.g. 2026-01-17-deer-park-tavern)"
+        type: string
+        required: false
+        default: ""
+  schedule:
+    - cron: "17 */6 * * *" # every 6 hours (UTC)
+
+concurrency:
+  group: media-publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      GDRIVE_SA_KEY: ${{ secrets.GDRIVE_SA_KEY }}
+      BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
+      GDRIVE_PUBLISH_FOLDER_ID: ${{ vars.GDRIVE_PUBLISH_FOLDER_ID }}
+      MEDIA_PUBLIC_BASE: ${{ vars.MEDIA_PUBLIC_BASE }}
+    steps:
+      - name: Check configuration
+        id: cfg
+        run: |
+          if [ -z "$GDRIVE_SA_KEY" ] || [ -z "$BLOB_READ_WRITE_TOKEN" ] || [ -z "$GDRIVE_PUBLISH_FOLDER_ID" ]; then
+            echo "::notice title=media-publish is not configured::Add secrets GDRIVE_SA_KEY and BLOB_READ_WRITE_TOKEN and the variable GDRIVE_PUBLISH_FOLDER_ID (docs/media-publishing.md). Nothing to do."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.cfg.outputs.ready == 'true'
+
+      - uses: actions/setup-node@v4
+        if: steps.cfg.outputs.ready == 'true'
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        if: steps.cfg.outputs.ready == 'true'
+        run: npm ci --no-audit --no-fund
+
+      - name: Install ffmpeg and HEIC (iPhone photo) decoder
+        if: steps.cfg.outputs.ready == 'true'
+        run: |
+          sudo apt-get update -qq
+          command -v ffmpeg >/dev/null || sudo apt-get install -y -qq --no-install-recommends ffmpeg
+          sudo apt-get install -y -qq --no-install-recommends libheif-examples libheif-plugin-libde265 \
+            || echo "::warning::HEIC decoder not installed; HEIC photos will fail (export them as JPEG)."
+
+      - name: Publish
+        id: publish
+        if: steps.cfg.outputs.ready == 'true'
+        env:
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+          ALBUM: ${{ inputs.album }}
+        run: |
+          node scripts/media-publish.mjs \
+            --source "drive:${GDRIVE_PUBLISH_FOLDER_ID}" \
+            --storage blob \
+            ${DRY_RUN} ${ALBUM:+--album "$ALBUM"}
+
+      - name: Refresh prerendered pages (optional Vercel Deploy Hook)
+        if: steps.cfg.outputs.ready == 'true' && steps.publish.outputs.changed == 'true'
+        env:
+          VERCEL_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$VERCEL_DEPLOY_HOOK_URL" ]; then
+            echo "No VERCEL_DEPLOY_HOOK_URL secret; the site still picks up new manifests at runtime."
+          else
+            curl -fsS -X POST "$VERCEL_DEPLOY_HOOK_URL" > /dev/null && echo "Deploy hook triggered."
+          fi
+
+  # GitHub disables scheduled workflows in public repos after 60 days without repository
+  # activity. Re-enabling the workflow through the REST API on every scheduled run is a
+  # mitigation whose effect on that timer is PROBABLE, not verified — if the schedule ever
+  # stops, open Actions → media-publish → "Enable workflow", or press "Run workflow" monthly.
+  keepalive:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Re-enable this workflow (keep-alive)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X PUT "repos/${{ github.repository }}/actions/workflows/media-publish.yml/enable" \
+            && echo "Workflow re-enabled (keep-alive)." \
+            || echo "::warning::Keep-alive call failed; scheduled runs may stop after 60 days of repo inactivity."
