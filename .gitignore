@@ -1,3 +1,7 @@
 .vercel
 node_modules/
 .env
+# build output & OS files
+dist/
+.DS_Store
+.vercel
