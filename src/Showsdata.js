@@ -1,11 +1,20 @@
 // showsData.js
+//
+// LEGACY list (2025). Shows are now managed in Google Calendar and read through
+// src/data/useShows.js, which merges this list into the archive (src/data/legacyShows.js)
+// and splits upcoming vs. past by date at runtime. Do not add new shows here.
+//
+// `upcomingShows` is kept with its old shape so pages that still import it keep working
+// until they switch to useShows(). Posters are file names inside /public/showposters/.
 export const upcomingShows = [
   {
+    // OWNER-VERIFY: the Swim House poster (swim.webp) reads "4/12 2PM", but this entry says May 10, 2025.
+    // The street address was removed from the notes (it looks like a private residence).
     slug: "Swim-House-5-10",
     date: "May 10, 2025",
     location: "Swim House",
     city: "Newark, DE",
-    notes: "3-5pm, 49 Prospect Ave",
+    notes: "3-5pm",
     poster: "swim.webp",
     ticketNote: "$5 tickets at door"
   },
@@ -26,58 +35,14 @@ export const upcomingShows = [
     notes: "21+",
     poster: "dpbotb.webp",
     ticketNote: "Free Entry"
-    /*soldOut: true*/
   },
   {
-    slug: "Swim-House-5-10",
+    // OWNER-VERIFY: this entry was a copy of Swim House (same slug, notes, poster and ticket note).
+    // Only the date, venue and city were different, so those are kept; everything else was removed.
+    // Add the real time / poster / ticket info (or delete this entry if the show didn't happen).
+    slug: "lettys-6-27",
     date: "June 27, 2025",
     location: "Letty's",
-    city: "Newark, DE",
-    notes: "3-5pm, 49 Prospect Ave",
-    poster: "swim.webp",
-    ticketNote: "$5 tickets at door"
-  },
-  /*
-  {
-    slug: "deer-park-2-23",
-    date: "February 23, 2025",
-    location: "Deer Park Tavern",
-    city: "Newark, DE",
-    notes: "Special Show",
-    poster: "VGFlyerTest2.png",
-    thumbnail: "/VGFlyerTest.png"
-  },
-    {
-      slug: "deer-park-2-25",
-      date: "April 26, 2025",
-      location: "Conch Island",
-      city: "Rehoboth, DE",
-      notes: "Free Entry",
-      poster: "VGPS2.png",
-      soldOut: true
-    },
-    {
-      slug: "deer-park-2-26",
-      date: "February 23, 2025",
-      location: "Deer Park Tavern",
-      city: "Newark, DE",
-      notes: "Special Show",
-      poster: "VGPS3.png",
-      ticketlink: "mylink"
-    }*/
+    city: "Newark, DE"
+  }
 ];
-
-/*
-const getUpcomingShows = () => {
-  const today = new Date();
-  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-
-  return (RawupcomingShows || []).filter((show) => {
-    if (!show?.date) return false;
-    const showDate = new Date(show.date);
-    return !isNaN(showDate) && showDate >= startOfToday;
-  });
-};
-
-export const upcomingShows = getUpcomingShows();
-*/

@@ -1,4 +1,6 @@
-// Combined show/video data in a single source
+// Combined show/video data in a single source.
+// Legacy (2025) show archive. New shows come from Google Calendar (see docs/content-guide.md);
+// src/data/legacyShows.js normalizes this file, so keep the keys stable (they are URLs).
 export const showData = {
   "deer-park-11-29": {
     title: "Deer Park Tavern",
@@ -22,16 +24,16 @@ export const showData = {
       "_7epDe7eZqg"
     ],
     setlist: [
-      { title: "Rock And Roll", link: "https://www.youtube.com/watch?v=QVKVcALMHoY" },
+      { title: "Rock And Roll" },
       { title: "Teenage Dirtbag" },
       { title: "All The Small Things" },
-      { title: "Enter Sandman", link: "https://www.youtube.com/watch?v=QVKVcALMHoY" },
+      { title: "Enter Sandman" },
       { title: "Circling Vultures" },
-      { title: "Creep", link: "https://www.youtube.com/watch?v=QVKVcALMHoY" },
+      { title: "Creep" },
       { title: "Teenagers" },
       { title: "You Shook Me All Night Long" },
       { title: "Gives You Hell" },
-      { title: "(Like It's) Cocaine", link: "https://www.youtube.com/watch?v=QVKVcALMHoY" },
+      { title: "(Like It's) Cocaine" },
       { title: "Zombie" },
       { title: "Creeping Death (ft. Tom)" },
       { title: "Cigarette Daydreams" },
@@ -67,7 +69,7 @@ export const showData = {
     title: "Conch Island",
     pagetitle: "Live At Conch 4/26",
     date: "April 26, 2025",
-    location: "Rehobeth Beach, DE",
+    location: "Rehoboth Beach, DE",
     poster: "/showposters/conchisland(POSTversion).webp",
     heroImages: ["/CONCH426PHOTOS/Image93.webp"],
     flyerImage: "showposters/conchisland(POSTversion).webp",
@@ -126,6 +128,9 @@ export const showData = {
     ] // Add setlist once available
   },
 
+  // OWNER-VERIFY: no date, location or poster, so it is hidden from Past Shows and the galleries
+  // (URL /shows/dp-3-7). 36 of its 38 video IDs are the same list as deer-park-11-29 above:
+  // confirm which show each video belongs to.
   "deer-park-3-7": {
       title: "Live at Deer Park 3/7",
       heroImages: ["/band2.webp"],
@@ -213,7 +218,7 @@ export const showData = {
       title: "Conch Island",
       pagetitle: "Live At Conch 6/20",
       date: "June 20, 2025",
-      location: "Rehobeth Beach, DE",
+      location: "Rehoboth Beach, DE",
       poster: "/showposters/conch620.webp",
       heroImages: ["/CONCH620PHOTOS/Image93.webp"],
       flyerImage: "showposters/conch620.webp",
@@ -399,7 +404,7 @@ export const showData = {
 
     
     "trapt": {
-      title: "Hafltime Music w/ Trapt",
+      title: "Halftime Music w/ Trapt",
       pagetitle: "Live at Halftime Music 5/16 (accompanied by Jake (Arkum) and Lex (Crashout)",
       date: "May 16, 2025",
       location: "Newark, DE",
@@ -621,33 +626,23 @@ export const showData = {
     date: "July 12, 2025",
     pagetitle: "Live At Rooneys 7/12 (update in progress)",
     location: "Wilmington, DE",
-    poster: "VGPS3.png",
+    poster: "band2.webp", // OWNER-VERIFY: no poster on file; generic band photo (was the Deer Park 11/29 poster VGPS3.png)
+    posterMissing: true,
     heroImages: ["/band2.webp"],
-    flyerImage: "VGPS3.png",
-    photos: Array.from({ length: 878 }, (_, i) =>
-      `/DP1129PHOTOS/Image${String(i + 1).padStart(2, '0')}.webp`
-    ),
-    videos: [
-      "n7u4uDErGx4", "6ibyAyEUBaI", "XRWI3JZr-oY", "4QrozbzBDZw", "Pk15vTlhkPs",
-      "Mdfz0747jPQ", "47At1VIU0aQ", "HNluM8BVYMY", "Ap0LqNnPl2M", "zFt7T11sSb0",
-      "3jb0-me2Ukc", "XqYa3la-Mv4", "erNMYMCVqwo", "jt5VT5a-Cqw", "H0Xzyqsf83I",
-      "f8tvhMr0QcA", "QZIxEy1jUHY", "ry6CEWvaOR0", "vXufkCqhFbM", "tzu_C7VeHHA",
-      "jeeloZJ6bCs", "1ZKG-lNnwF0", "DWYGrfQdEyY", "evwPV-l6SaQ", "OFNiFW6X5bs",
-      "cAoCIGsDLOY", "lU-Ttx8YxcU", "KTRabY1d8Rc", "cmPlzl-RmFw", "TeH0aucLAJc",
-      "31vzVVi7YRY", "rR2_uP29220", "_6cj5js-5xA", "TsNN5lmJF20", "kDnWD7Y2fwE",
-      "_7epDe7eZqg"
-    ],
+    flyerImage: "band2.webp",
+    photos: [], // OWNER-VERIFY: add album. Was pointing at the Deer Park 11/29 folder (DP1129PHOTOS) by copy-paste.
+    videos: [], // OWNER-VERIFY: add this show's YouTube IDs. Was a copy of the Deer Park 11/29 list.
     setlist: [
-      { title: "All the Small Things", link: "https://www.youtube.com/watch?v=QVKVcALMHoY" },
+      { title: "All the Small Things" },
       { title: "The Anthem" },
       { title: "My Own Worst Enemy" },
-      { title: "Gives You Hell", link: "https://www.youtube.com/watch?v=QVKVcALMHoY" },
+      { title: "Gives You Hell" },
       { title: "Kilby Girl" },
-      { title: "(Like It's) Cocaine", link: "https://www.youtube.com/watch?v=QVKVcALMHoY" },
+      { title: "(Like It's) Cocaine" },
       { title: "Stacy's Mom" },
       { title: "She Looks So Perfect" },
       { title: "The Rock Show" },
-      { title: "American Idiot", link: "https://www.youtube.com/watch?v=QVKVcALMHoY" },
+      { title: "American Idiot" },
       { title: "Creep" },
       { title: "FRM" },
       { title: "Teenagers" },
@@ -686,37 +681,27 @@ export const showData = {
   },//update when able
 
   "station-7-16": {
-    title: "Staion 142",
+    title: "Station 142",
     date: "July 16, 2025",
     pagetitle: "Live At Station 142 7/16 (update in progress)",
     location: "West Chester, PA",
-    poster: "VGPS3.png",
+    poster: "band2.webp", // OWNER-VERIFY: no poster on file; generic band photo (was the Deer Park 11/29 poster VGPS3.png)
+    posterMissing: true,
     heroImages: ["/band2.webp"],
-    flyerImage: "VGPS3.png",
-    photos: Array.from({ length: 878 }, (_, i) =>
-      `/DP1129PHOTOS/Image${String(i + 1).padStart(2, '0')}.webp`
-    ),
-    videos: [
-      "n7u4uDErGx4", "6ibyAyEUBaI", "XRWI3JZr-oY", "4QrozbzBDZw", "Pk15vTlhkPs",
-      "Mdfz0747jPQ", "47At1VIU0aQ", "HNluM8BVYMY", "Ap0LqNnPl2M", "zFt7T11sSb0",
-      "3jb0-me2Ukc", "XqYa3la-Mv4", "erNMYMCVqwo", "jt5VT5a-Cqw", "H0Xzyqsf83I",
-      "f8tvhMr0QcA", "QZIxEy1jUHY", "ry6CEWvaOR0", "vXufkCqhFbM", "tzu_C7VeHHA",
-      "jeeloZJ6bCs", "1ZKG-lNnwF0", "DWYGrfQdEyY", "evwPV-l6SaQ", "OFNiFW6X5bs",
-      "cAoCIGsDLOY", "lU-Ttx8YxcU", "KTRabY1d8Rc", "cmPlzl-RmFw", "TeH0aucLAJc",
-      "31vzVVi7YRY", "rR2_uP29220", "_6cj5js-5xA", "TsNN5lmJF20", "kDnWD7Y2fwE",
-      "_7epDe7eZqg"
-    ],
+    flyerImage: "band2.webp",
+    photos: [], // OWNER-VERIFY: add album. Was pointing at the Deer Park 11/29 folder (DP1129PHOTOS) by copy-paste.
+    videos: [], // OWNER-VERIFY: add this show's YouTube IDs. Was a copy of the Deer Park 11/29 list.
     setlist: [
-      { title: "Are You Gonna Be My Girl", link: "https://www.youtube.com/watch?v=QVKVcALMHoY" },
+      { title: "Are You Gonna Be My Girl" },
       { title: "Kiwi" },
       { title: "The Anthem" },
-      { title: "Santeria", link: "https://www.youtube.com/watch?v=QVKVcALMHoY" },
+      { title: "Santeria" },
       { title: "Stacy's Mom" },
-      { title: "Cocaine", link: "https://www.youtube.com/watch?v=QVKVcALMHoY" },
+      { title: "Cocaine" },
       { title: "Everybody Talks" },
       { title: "Master->Sandman" },
       { title: "Creep" },
-      { title: "Dammit", link: "https://www.youtube.com/watch?v=QVKVcALMHoY" },
+      { title: "Dammit" },
       { title: "Nothing Left" },
       { title: "Kilby Girl" },
       { title: "Your Love" },
@@ -764,223 +749,66 @@ export const showData = {
     title: "Bayard House",
     date: "July 25, 2025",
     pagetitle: "Live At Bayard House 7/25 (update in progress)",
-    location: "Wilmington, DE",
-    poster: "VGPS3.png",
+    location: "Wilmington, DE", // OWNER-VERIFY: the EPK lists Bayard House as Chesapeake City, MD
+    poster: "band2.webp", // OWNER-VERIFY: no poster on file; generic band photo (was the Deer Park 11/29 poster VGPS3.png)
+    posterMissing: true,
     heroImages: ["/band2.webp"],
-    flyerImage: "VGPS3.png",
-    photos: Array.from({ length: 878 }, (_, i) =>
-      `/DP1129PHOTOS/Image${String(i + 1).padStart(2, '0')}.webp`
-    ),
-    videos: [
-      "n7u4uDErGx4", "6ibyAyEUBaI", "XRWI3JZr-oY", "4QrozbzBDZw", "Pk15vTlhkPs",
-      "Mdfz0747jPQ", "47At1VIU0aQ", "HNluM8BVYMY", "Ap0LqNnPl2M", "zFt7T11sSb0",
-      "3jb0-me2Ukc", "XqYa3la-Mv4", "erNMYMCVqwo", "jt5VT5a-Cqw", "H0Xzyqsf83I",
-      "f8tvhMr0QcA", "QZIxEy1jUHY", "ry6CEWvaOR0", "vXufkCqhFbM", "tzu_C7VeHHA",
-      "jeeloZJ6bCs", "1ZKG-lNnwF0", "DWYGrfQdEyY", "evwPV-l6SaQ", "OFNiFW6X5bs",
-      "cAoCIGsDLOY", "lU-Ttx8YxcU", "KTRabY1d8Rc", "cmPlzl-RmFw", "TeH0aucLAJc",
-      "31vzVVi7YRY", "rR2_uP29220", "_6cj5js-5xA", "TsNN5lmJF20", "kDnWD7Y2fwE",
-      "_7epDe7eZqg"
-    ],
-    setlist: [
-      { title: "Rock And Roll", link: "https://www.youtube.com/watch?v=QVKVcALMHoY" },
-      { title: "Teenage Dirtbag" },
-      { title: "All The Small Things" },
-      { title: "Enter Sandman", link: "https://www.youtube.com/watch?v=QVKVcALMHoY" },
-      { title: "Circling Vultures" },
-      { title: "Creep", link: "https://www.youtube.com/watch?v=QVKVcALMHoY" },
-      { title: "Teenagers" },
-      { title: "You Shook Me All Night Long" },
-      { title: "Gives You Hell" },
-      { title: "(Like It's) Cocaine", link: "https://www.youtube.com/watch?v=QVKVcALMHoY" },
-      { title: "Zombie" },
-      { title: "Creeping Death (ft. Tom)" },
-      { title: "Cigarette Daydreams" },
-      { title: "Air Raid" },
-      { title: "Times Like These" },
-      { title: "Sunday Morning" },
-      { title: "American Idiot" },
-      { title: "Nothing Left" },
-      { title: "War Pigs" },
-      { title: "Cult Of Personality" },
-      { title: "Flagpole Sitta" },
-      { title: "Beautiful Disaster" },
-      { title: "Kilby Girl" },
-      { title: "Sweet Home Alabama" },
-      { title: "Everybody Talks" },
-      { title: "FRM" },
-      { title: "Sex On Fire" },
-      { title: "Chop Suey" },
-      { title: "My Own Inferno" },
-      { title: "The Middle" },
-      { title: "Digital Lemons" },
-      { title: "Killing In The Name" },
-      { title: "One Last Breath" },
-      { title: "Higher" },
-      { title: "Everlong" },
-      { title: "Two Weeks Past" },
-      { title: "Walk" },
-      { title: "Basket Case" },
-      { title: "Encore: Bulls On Parade" }
-    ]
+    flyerImage: "band2.webp",
+    photos: [], // OWNER-VERIFY: add album. Was pointing at the Deer Park 11/29 folder (DP1129PHOTOS) by copy-paste.
+    videos: [], // OWNER-VERIFY: add this show's YouTube IDs. Was a copy of the Deer Park 11/29 list.
+    // OWNER-VERIFY: setlist unknown. It was a verbatim copy of the Deer Park 11/29 setlist, so it was cleared.
+    setlist: []
   },//update when able
 "conch-8-8": {
     title: "Conch Island",
     date: "August 8, 2025",
     pagetitle: "Live At Conch Island 8/8 (update in progress)",
-    location: "Rehobeth Beach, DE",
-    poster: "VGPS3.png",
+    location: "Rehoboth Beach, DE",
+    poster: "band2.webp", // OWNER-VERIFY: no poster on file; generic band photo (was the Deer Park 11/29 poster VGPS3.png)
+    posterMissing: true,
     heroImages: ["/band2.webp"],
-    flyerImage: "VGPS3.png",
-    photos: Array.from({ length: 878 }, (_, i) =>
-      `/DP1129PHOTOS/Image${String(i + 1).padStart(2, '0')}.webp`
-    ),
-    videos: [
-      "n7u4uDErGx4", "6ibyAyEUBaI", "XRWI3JZr-oY", "4QrozbzBDZw", "Pk15vTlhkPs",
-      "Mdfz0747jPQ", "47At1VIU0aQ", "HNluM8BVYMY", "Ap0LqNnPl2M", "zFt7T11sSb0",
-      "3jb0-me2Ukc", "XqYa3la-Mv4", "erNMYMCVqwo", "jt5VT5a-Cqw", "H0Xzyqsf83I",
-      "f8tvhMr0QcA", "QZIxEy1jUHY", "ry6CEWvaOR0", "vXufkCqhFbM", "tzu_C7VeHHA",
-      "jeeloZJ6bCs", "1ZKG-lNnwF0", "DWYGrfQdEyY", "evwPV-l6SaQ", "OFNiFW6X5bs",
-      "cAoCIGsDLOY", "lU-Ttx8YxcU", "KTRabY1d8Rc", "cmPlzl-RmFw", "TeH0aucLAJc",
-      "31vzVVi7YRY", "rR2_uP29220", "_6cj5js-5xA", "TsNN5lmJF20", "kDnWD7Y2fwE",
-      "_7epDe7eZqg"
-    ],
-    setlist: [
-      { title: "Rock And Roll", link: "https://www.youtube.com/watch?v=QVKVcALMHoY" },
-      { title: "Teenage Dirtbag" },
-      { title: "All The Small Things" },
-      { title: "Enter Sandman", link: "https://www.youtube.com/watch?v=QVKVcALMHoY" },
-      { title: "Circling Vultures" },
-      { title: "Creep", link: "https://www.youtube.com/watch?v=QVKVcALMHoY" },
-      { title: "Teenagers" },
-      { title: "You Shook Me All Night Long" },
-      { title: "Gives You Hell" },
-      { title: "(Like It's) Cocaine", link: "https://www.youtube.com/watch?v=QVKVcALMHoY" },
-      { title: "Zombie" },
-      { title: "Creeping Death (ft. Tom)" },
-      { title: "Cigarette Daydreams" },
-      { title: "Air Raid" },
-      { title: "Times Like These" },
-      { title: "Sunday Morning" },
-      { title: "American Idiot" },
-      { title: "Nothing Left" },
-      { title: "War Pigs" },
-      { title: "Cult Of Personality" },
-      { title: "Flagpole Sitta" },
-      { title: "Beautiful Disaster" },
-      { title: "Kilby Girl" },
-      { title: "Sweet Home Alabama" },
-      { title: "Everybody Talks" },
-      { title: "FRM" },
-      { title: "Sex On Fire" },
-      { title: "Chop Suey" },
-      { title: "My Own Inferno" },
-      { title: "The Middle" },
-      { title: "Digital Lemons" },
-      { title: "Killing In The Name" },
-      { title: "One Last Breath" },
-      { title: "Higher" },
-      { title: "Everlong" },
-      { title: "Two Weeks Past" },
-      { title: "Walk" },
-      { title: "Basket Case" },
-      { title: "Encore: Bulls On Parade" }
-    ]
+    flyerImage: "band2.webp",
+    photos: [], // OWNER-VERIFY: add album. Was pointing at the Deer Park 11/29 folder (DP1129PHOTOS) by copy-paste.
+    videos: [], // OWNER-VERIFY: add this show's YouTube IDs. Was a copy of the Deer Park 11/29 list.
+    // OWNER-VERIFY: setlist unknown. It was a verbatim copy of the Deer Park 11/29 setlist, so it was cleared.
+    setlist: []
   },//update when able
     "splitz": {
     title: "Splitz",
     date: "August 22, 2025",
     pagetitle: "Live At Splitz 8/22 (update in progress)",
     location: "Maple Shade, NJ",
-    poster: "VGPS3.png",
+    poster: "band2.webp", // OWNER-VERIFY: no poster on file; generic band photo (was the Deer Park 11/29 poster VGPS3.png)
+    posterMissing: true,
     heroImages: ["/band2.webp"],
-    flyerImage: "VGPS3.png",
-    photos: Array.from({ length: 878 }, (_, i) =>
-      `/DP1129PHOTOS/Image${String(i + 1).padStart(2, '0')}.webp`
-    ),
-    videos: [
-      "n7u4uDErGx4", "6ibyAyEUBaI", "XRWI3JZr-oY", "4QrozbzBDZw", "Pk15vTlhkPs",
-      "Mdfz0747jPQ", "47At1VIU0aQ", "HNluM8BVYMY", "Ap0LqNnPl2M", "zFt7T11sSb0",
-      "3jb0-me2Ukc", "XqYa3la-Mv4", "erNMYMCVqwo", "jt5VT5a-Cqw", "H0Xzyqsf83I",
-      "f8tvhMr0QcA", "QZIxEy1jUHY", "ry6CEWvaOR0", "vXufkCqhFbM", "tzu_C7VeHHA",
-      "jeeloZJ6bCs", "1ZKG-lNnwF0", "DWYGrfQdEyY", "evwPV-l6SaQ", "OFNiFW6X5bs",
-      "cAoCIGsDLOY", "lU-Ttx8YxcU", "KTRabY1d8Rc", "cmPlzl-RmFw", "TeH0aucLAJc",
-      "31vzVVi7YRY", "rR2_uP29220", "_6cj5js-5xA", "TsNN5lmJF20", "kDnWD7Y2fwE",
-      "_7epDe7eZqg"
-    ],
-    setlist: [
-      { title: "Rock And Roll", link: "https://www.youtube.com/watch?v=QVKVcALMHoY" },
-      { title: "Teenage Dirtbag" },
-      { title: "All The Small Things" },
-      { title: "Enter Sandman", link: "https://www.youtube.com/watch?v=QVKVcALMHoY" },
-      { title: "Circling Vultures" },
-      { title: "Creep", link: "https://www.youtube.com/watch?v=QVKVcALMHoY" },
-      { title: "Teenagers" },
-      { title: "You Shook Me All Night Long" },
-      { title: "Gives You Hell" },
-      { title: "(Like It's) Cocaine", link: "https://www.youtube.com/watch?v=QVKVcALMHoY" },
-      { title: "Zombie" },
-      { title: "Creeping Death (ft. Tom)" },
-      { title: "Cigarette Daydreams" },
-      { title: "Air Raid" },
-      { title: "Times Like These" },
-      { title: "Sunday Morning" },
-      { title: "American Idiot" },
-      { title: "Nothing Left" },
-      { title: "War Pigs" },
-      { title: "Cult Of Personality" },
-      { title: "Flagpole Sitta" },
-      { title: "Beautiful Disaster" },
-      { title: "Kilby Girl" },
-      { title: "Sweet Home Alabama" },
-      { title: "Everybody Talks" },
-      { title: "FRM" },
-      { title: "Sex On Fire" },
-      { title: "Chop Suey" },
-      { title: "My Own Inferno" },
-      { title: "The Middle" },
-      { title: "Digital Lemons" },
-      { title: "Killing In The Name" },
-      { title: "One Last Breath" },
-      { title: "Higher" },
-      { title: "Everlong" },
-      { title: "Two Weeks Past" },
-      { title: "Walk" },
-      { title: "Basket Case" },
-      { title: "Encore: Bulls On Parade" }
-    ]
+    flyerImage: "band2.webp",
+    photos: [], // OWNER-VERIFY: add album. Was pointing at the Deer Park 11/29 folder (DP1129PHOTOS) by copy-paste.
+    videos: [], // OWNER-VERIFY: add this show's YouTube IDs. Was a copy of the Deer Park 11/29 list.
+    // OWNER-VERIFY: setlist unknown. It was a verbatim copy of the Deer Park 11/29 setlist, so it was cleared.
+    setlist: []
   },//update when able
   "rons-8-23": {
     title: "Captain Ron's",
     date: "August 23, 2025",
     pagetitle: "Live At Captain Ron's 8/23 (update in progress)",
-    location: "Wilmington, DE",
-    poster: "VGPS3.png",
+    location: "Wilmington, DE", // OWNER-VERIFY: the EPK lists Captain Ron's as Warwick, MD
+    poster: "band2.webp", // OWNER-VERIFY: no poster on file; generic band photo (was the Deer Park 11/29 poster VGPS3.png)
+    posterMissing: true,
     heroImages: ["/band2.webp"],
-    flyerImage: "VGPS3.png",
-    photos: Array.from({ length: 878 }, (_, i) =>
-      `/DP1129PHOTOS/Image${String(i + 1).padStart(2, '0')}.webp`
-    ),
-    videos: [
-      "n7u4uDErGx4", "6ibyAyEUBaI", "XRWI3JZr-oY", "4QrozbzBDZw", "Pk15vTlhkPs",
-      "Mdfz0747jPQ", "47At1VIU0aQ", "HNluM8BVYMY", "Ap0LqNnPl2M", "zFt7T11sSb0",
-      "3jb0-me2Ukc", "XqYa3la-Mv4", "erNMYMCVqwo", "jt5VT5a-Cqw", "H0Xzyqsf83I",
-      "f8tvhMr0QcA", "QZIxEy1jUHY", "ry6CEWvaOR0", "vXufkCqhFbM", "tzu_C7VeHHA",
-      "jeeloZJ6bCs", "1ZKG-lNnwF0", "DWYGrfQdEyY", "evwPV-l6SaQ", "OFNiFW6X5bs",
-      "cAoCIGsDLOY", "lU-Ttx8YxcU", "KTRabY1d8Rc", "cmPlzl-RmFw", "TeH0aucLAJc",
-      "31vzVVi7YRY", "rR2_uP29220", "_6cj5js-5xA", "TsNN5lmJF20", "kDnWD7Y2fwE",
-      "_7epDe7eZqg"
-    ],
+    flyerImage: "band2.webp",
+    photos: [], // OWNER-VERIFY: add album. Was pointing at the Deer Park 11/29 folder (DP1129PHOTOS) by copy-paste.
+    videos: [], // OWNER-VERIFY: add this show's YouTube IDs. Was a copy of the Deer Park 11/29 list.
     setlist: [
-      { title: "Teenagers", link: "https://www.youtube.com/watch?v=QVKVcALMHoY" },
+      { title: "Teenagers" },
       { title: "Dumpweed" },
       { title: "1985" },
-      { title: "Gives You Hell", link: "https://www.youtube.com/watch?v=QVKVcALMHoY" },
+      { title: "Gives You Hell" },
       { title: "The Anthem" },
-      { title: "Are You Gonna Be My Girl", link: "https://www.youtube.com/watch?v=QVKVcALMHoY" },
+      { title: "Are You Gonna Be My Girl" },
       { title: "Semi-Charmed Life" },
       { title: "Teenage Dirtbag" },
       { title: "Sk8er Boi" },
-      { title: "Master of Puppets -> Enter Sandman", link: "https://www.youtube.com/watch?v=QVKVcALMHoY" },
+      { title: "Master of Puppets -> Enter Sandman" },
       { title: "Plush" },
       { title: "All the Small Things" },
       { title: "Nothing Left" },
