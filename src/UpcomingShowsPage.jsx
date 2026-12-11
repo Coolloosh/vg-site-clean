@@ -1,131 +1,111 @@
-// /shows — upcoming shows (Google Calendar via useShows(), soonest first) with ticket CTAs.
-import React from 'react';
+import React, { useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import usePageMeta from './hooks/usePageMeta';
-import useShows, { formatShowDate, formatShowTime, formatShowPlace } from './data/useShows.js';
-import { ShowsHero, MediaCard, EmptyState } from './components/ShowMedia.jsx';
-import { showCardImage, showCardAlt, showPath, BTN_PRIMARY, BTN_SECONDARY } from './components/showMedia.js';
+import PageHero from './PageHero';
 
-const HERO = '/shows4.webp';
-
-function TicketLine({ show }) {
-  if (show.soldOut) return <p className="font-bold text-red-400">Sold out</p>;
-  if (show.ticketUrl) {
-    return (
-      <a
-        href={show.ticketUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-flex items-center rounded-full bg-green-500 px-5 py-2 text-sm font-bold text-black hover:bg-green-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
-      >
-        Get tickets<span className="sr-only"> for {show.title} (opens in a new tab)</span> <span aria-hidden="true" className="ml-1">→</span>
-      </a>
-    );
-  }
-  const note = show.ticketNote || (show.free ? 'Free entry' : null);
-  return note ? <p className="text-sm font-semibold text-yellow-300">{note}</p> : null;
-}
+import { upcomingShows } from './Showsdata.js';
 
 export default function UpcomingShowsPage() {
-  const { upcoming, past, loading } = useShows();
-  const next = upcoming[0];
-
-  usePageMeta({
-    title: 'Upcoming Shows',
-    description: 'Upcoming Vanylla Godzylla live dates, venues and tickets.',
-    image: HERO,
-    canonicalPath: '/shows',
-  });
-
-  let heroCta;
-  if (next?.ticketUrl && !next.soldOut) {
-    heroCta = (
-      <a href={next.ticketUrl} target="_blank" rel="noopener noreferrer" className={BTN_PRIMARY}>
-        Tickets: {next.title} <span aria-hidden="true">→</span>
-      </a>
-    );
-  } else if (next) {
-    heroCta = <a href="#dates" className={BTN_PRIMARY}>See the dates</a>;
-  } else if (!loading) {
-    heroCta = <Link to="/booking" className={BTN_PRIMARY}>Book us</Link>;
-  }
-
+  const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
   return (
-    <div className="bg-black text-white font-sans">
-      <ShowsHero
-        image={HERO}
-        alt="Vanylla Godzylla playing live under purple stage lights"
-        title="Upcoming Shows"
-        subtitle="where we're going..."
-      >
-        {heroCta}
-      </ShowsHero>
+    <main className="min-h-screen bg-black text-white font-sans">
+      <PageHero
+        image="/shows4.webp"
+        title="Future Shows"
+        subtitle={
+          <span className="text-purple-400 text-2xl md:text-2xl italic tracking-wide drop-shadow-[0_0_25px_rgba(0,255,0,0.3)] animate-fade-in-slow opacity-90">
+            where we're going...
+          </span>
+        }
+        gradientClass="bg-gradient-to-b from-transparent via-black/30 to-black"
+        titleColor="purple"
+        titleFont="font-sans font-extrabold tracking-normal"
+        imageClass="object-center brightness-40 scale-105 transition duration-[2000ms]"
+        
+      />
 
-      <section id="dates" aria-labelledby="dates-heading" className="px-6 py-16 max-w-7xl mx-auto scroll-mt-24">
-        <h2 id="dates-heading" className="text-4xl font-bold text-purple-200 mb-10 text-center">
-          {upcoming.length ? 'Next up' : 'On the calendar'}
-        </h2>
+      <div className="min-h-screen px-6 py-12 max-w-7xl mx-auto">
+        <h1 className="text-4xl font-bold text-purple-300 mb-10 text-center">All Upcoming Shows</h1>
 
-        {upcoming.length > 0 ? (
-          <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-            {upcoming.map((show) => {
-              const time = formatShowTime(show);
-              const place = formatShowPlace(show);
-              return (
-                <li key={show.slug}>
-                  <MediaCard
-                    to={showPath(show)}
-                    image={showCardImage(show)}
-                    imageAlt={showCardAlt(show)}
-                    eyebrow={[formatShowDate(show), time].filter(Boolean).join(' · ')}
-                    title={show.title}
-                    meta={[place, show.private ? 'Private show' : null, show.age21 ? '21+' : null].filter(Boolean).join(' · ') || null}
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-8">
+          {upcomingShows.map((show) => (
+            <div
+            key={show.slug}
+            className={`bg-gray-900 rounded-2xl border border-purple-700 shadow-xl overflow-hidden transition ${
+              !isMobile ? 'hover:shadow-purple-600 hover:-translate-y-1' : ''
+            }`}
+          >
+              <Link to={`/shows/${show.slug}`} className="block">
+                <div
+                  className="h-60 bg-cover bg-center"
+                  style={{ backgroundImage: `url(/showposters/${show.thumbnail || show.poster})` }}
+                />
+                <div className="p-4">
+                  <h3 className="text-green-400 text-xl font-bold">{show.date}</h3>
+                  <p className="text-white text-lg font-semibold mt-1">
+                    {show.location}, {show.city}
+                  </p>
+                  <p className="text-sm text-purple-200 mt-2 italic">{show.notes}</p>
+                </div>
+              </Link>
+              {show.ticketLink && !show.soldOut && (
+                <div className="px-4 pb-4">
+                  <a
+                    href={show.ticketLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-block text-sm font-semibold text-green-400 hover:underline"
                   >
-                    <TicketLine show={show} />
-                  </MediaCard>
-                </li>
-              );
-            })}
-          </ul>
-        ) : loading ? (
-          <p className="text-center text-lg text-purple-200" role="status">Checking the calendar…</p>
-        ) : (
-          <EmptyState title="No shows booked right now.">
-            <p>Want us at your venue, festival or party?</p>
-            <div className="flex flex-wrap justify-center gap-4 pt-2">
-              <Link to="/booking" className={BTN_PRIMARY}>Book us</Link>
-              <Link to="/fanclub" className={BTN_SECONDARY}>Get new dates first</Link>
+                    Get Tickets →
+                  </a>
+                </div>
+              )}
+              {show.soldOut && (
+                <p className="text-red-500 font-bold px-4 pb-4">SOLD OUT</p>
+              )}
+              {!show.ticketLink && !show.soldOut && (
+    <p className="text-sm font-semibold text-yellow-400 px-4 pb-4">
+      {show.ticketNote || 'Tickets Unavailable'}
+    </p>
+  )}
             </div>
-            <p className="text-base text-gray-300">
-              Join the V.I.G. list (or use the signup at the bottom of this page) and we&rsquo;ll email you when the next date drops.
-            </p>
-          </EmptyState>
-        )}
-
-        {!upcoming.length && !loading && past.length > 0 && (
-          <div className="mt-20">
-            <h2 className="text-3xl font-bold text-purple-200 mb-8 text-center">Where we&rsquo;ve been lately</h2>
-            <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-              {past.slice(0, 3).map((show) => (
-                <li key={show.slug}>
-                  <MediaCard
-                    to={showPath(show)}
-                    image={showCardImage(show)}
-                    imageAlt={showCardAlt(show)}
-                    eyebrow={formatShowDate(show)}
-                    title={show.title}
-                    meta={formatShowPlace(show) || null}
-                  />
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+          ))}
+        </div>
 
         <div className="text-center mt-16">
-          <Link to="/past-shows" className={BTN_SECONDARY}>View past shows</Link>
+          <Link to="/past-shows" className="text-purple-400 font-bold text-lg hover:underline">
+            View Past Shows
+          </Link>
         </div>
-      </section>
-    </div>
+      </div>
+
+      <footer className="bg-black py-6 text-center text-sm text-gray-500">
+        <p>© 2025 Vanylla Godzylla. All rights reserved.</p>
+        <p>
+  Follow us: 
+  <a
+    href="https://instagram.com/vanylla.godzylla"
+    className="hover:text-pink-400 ml-1"
+  >
+    Instagram
+  </a> • 
+  <a
+    href="#"
+    className={`ml-1 transition ${
+      !isMobile ? 'hover:text-blue-400' : ''
+    }`}
+  >
+    Facebook
+  </a> • 
+  <a
+    href="https://www.youtube.com/@vanyllagodzylla1282"
+    className={`ml-1 transition ${
+      !isMobile ? 'hover:text-red-500' : ''
+    }`}
+  >
+    YouTube
+  </a>
+</p>
+      </footer>
+    </main>
   );
-}
+} 

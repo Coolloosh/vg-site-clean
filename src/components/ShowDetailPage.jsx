@@ -1,269 +1,242 @@
-// One show page for every show (calendar or legacy archive). Rendered by src/ShowDetail.jsx
-// for /shows/:slug. framer-motion (setlist scroll-reveal) is only loaded with this route.
-import React, { useState } from 'react';
+// ShowDetailPage.jsx
+import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { motion, MotionConfig } from 'framer-motion';
-import ResponsiveImage from '../media/ResponsiveImage.jsx';
-import YouTubeFacade from './YouTubeFacade.jsx';
-import { SOCIAL } from '../config/social.js';
-import { formatShowDate, formatShowTime, formatShowPlace } from '../data/useShows.js';
-import { ShowsHero, PhotoGrid, Lightbox, EmptyState } from './ShowMedia.jsx';
-import {
-  showHero, showPoster, showVideos, useShowPhotos, instagramHandle, BTN_PRIMARY, BTN_SECONDARY,
-} from './showMedia.js';
+import { motion } from 'framer-motion';
 
-const VIDEO_PAGE = 4;
 
-function Badge({ children, tone = 'purple' }) {
-  const tones = {
-    purple: 'border-purple-500 text-purple-100',
-    green: 'border-green-500 text-green-300',
-    red: 'border-red-500 text-red-300',
+export default function ShowDetailPage({
+  title,
+  location,
+  date,
+  heroImages,
+  flyerImage,
+  photos,
+  videos,
+  setlist,
+}) {
+  const [mode, setMode] = useState('photos');
+  const [lightboxIndex, setLightboxIndex] = useState(null);
+  const [flyerOpen, setFlyerOpen] = useState(false);
+  const [heroIndex, setHeroIndex] = useState(0);
+  const [visibleCount, setVisibleCount] = useState(6);
+  const [visibleVideoCount, setVisibleVideoCount] = useState(3);
+  const touchStartX = useRef(null);
+  const [heroLoaded, setHeroLoaded] = useState(false); // NEW
+
+  const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setHeroIndex((i) => (i + 1) % heroImages.length);
+    }, 7000);
+    return () => clearInterval(interval);
+  }, [heroImages]);
+
+  const openLightbox = (i) => setLightboxIndex(i);
+  const closeLightbox = () => setLightboxIndex(null);
+  const nextLightbox = () => setLightboxIndex((lightboxIndex + 1) % photos.length);
+  const prevLightbox = () => setLightboxIndex((lightboxIndex - 1 + photos.length) % photos.length);
+
+  const handleTouchStart = (e) => (touchStartX.current = e.touches[0].clientX);
+  const handleTouchEnd = (e) => {
+    if (!touchStartX.current) return;
+    const diffX = touchStartX.current - e.changedTouches[0].clientX;
+    if (diffX > 50) setHeroIndex((prev) => (prev + 1) % heroImages.length);
+    else if (diffX < -50) setHeroIndex((prev) => (prev - 1 + heroImages.length) % heroImages.length);
+    touchStartX.current = null;
   };
-  return (
-    <span className={`inline-block rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-wider ${tones[tone]}`}>
-      {children}
-    </span>
-  );
-}
-
-function SectionTitle({ id, children }) {
-  return (
-    <h2 id={id} className="text-3xl md:text-4xl font-extrabold text-green-400 drop-shadow-lg mb-8 scroll-mt-24">
-      {children}
-    </h2>
-  );
-}
-
-export default function ShowDetailPage({ show, isUpcoming = false }) {
-  const [posterOpen, setPosterOpen] = useState(false);
-  const [videoCount, setVideoCount] = useState(VIDEO_PAGE);
-  const photos = useShowPhotos(show);
-  // ShowDetail only renders this with a resolved show; guard anyway (e.g. mid-navigation renders).
-  if (!show) return null;
-
-  const title = show.title || show.venue || 'Live show';
-  const date = formatShowDate(show, { weekday: 'long', month: 'long', year: true });
-  const time = formatShowTime(show);
-  const place = formatShowPlace(show);
-  const poster = showPoster(show);
-  const hero = showHero(show);
-  const videos = showVideos(show);
-  const setlist = Array.isArray(show.setlist) ? show.setlist : [];
-  const isPrivate = Boolean(show.private);
-  // F-18: never print a street address for a private/house show (the data layer also drops it).
-  const address = !isPrivate && show.address ? show.address : null;
-  const venueLine = show.venue && show.venue !== title ? show.venue : null;
-  const hasPhotos = photos.items.length > 0;
-  const longSetlist = setlist.length > 20;
-
-  let heroCta = null;
-  if (isUpcoming && show.ticketUrl && !show.soldOut) {
-    heroCta = (
-      <a href={show.ticketUrl} target="_blank" rel="noopener noreferrer" className={BTN_PRIMARY}>
-        Get tickets <span aria-hidden="true">→</span>
-      </a>
-    );
-  } else if (!isUpcoming && videos.length) {
-    heroCta = <a href="#videos" className={BTN_PRIMARY}>Watch the videos</a>;
-  } else if (!isUpcoming && hasPhotos) {
-    heroCta = <a href="#photos" className={BTN_PRIMARY}>See the photos</a>;
-  } else if (setlist.length) {
-    heroCta = <a href="#setlist" className={BTN_PRIMARY}>See the setlist</a>;
-  }
 
   return (
-    <MotionConfig reducedMotion="user">
-      <div className="bg-black text-white font-sans overflow-x-hidden">
-        <ShowsHero
-          image={hero}
-          alt={`Vanylla Godzylla live${title ? ` — ${title}` : ''}`}
-          eyebrow={isUpcoming ? 'Upcoming show' : 'Live archive'}
-          title={title}
-          subtitle={[date, place].filter(Boolean).join(' · ')}
-        >
-          {heroCta}
-        </ShowsHero>
+    <main className="min-h-screen bg-black text-white font-sans overflow-x-hidden">
+      {/* Hero */}
+      <section
+  className="relative h-screen w-full overflow-hidden flex items-center justify-center"
+  onTouchStart={handleTouchStart}
+  onTouchEnd={handleTouchEnd}
+>
+  {/* Trigger load tracking */}
+  <img
+    src={heroImages[heroIndex]}
+    alt=""
+    className="hidden"
+    onLoad={() => setHeroLoaded(true)}
+  />
 
-        {/* Event info */}
-        <section aria-labelledby="show-info" className="max-w-6xl mx-auto px-6 pt-16">
-          <h2 id="show-info" className="sr-only">Show info</h2>
-          <div className="rounded-2xl border border-purple-700 bg-gray-950/70 p-6 md:p-8 shadow-[0_0_30px_rgba(126,34,206,0.25)]">
-            <dl className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 text-lg">
-              {date && (
-                <div>
-                  <dt className="text-sm font-bold uppercase tracking-wider text-green-400">When</dt>
-                  <dd className="mt-1 text-white">{date}{time && <span className="block text-gray-300">{time}</span>}</dd>
-                </div>
-              )}
-              <div>
-                <dt className="text-sm font-bold uppercase tracking-wider text-green-400">Where</dt>
-                <dd className="mt-1 text-white">
-                  {venueLine && <span className="block">{venueLine}</span>}
-                  {place && <span className="block text-gray-300">{place}</span>}
-                  {address && <span className="block text-gray-300">{address}</span>}
-                  {isPrivate && (
-                    <span className="block text-gray-300">
-                      Private show{isUpcoming ? ' — DM us on ' : ''}
-                      {isUpcoming && (
-                        <a href={SOCIAL.instagram} target="_blank" rel="noopener noreferrer" className="text-green-400 underline underline-offset-4 hover:text-green-300">Instagram</a>
-                      )}
-                      {isUpcoming ? ' for details.' : ''}
-                    </span>
-                  )}
-                  {!venueLine && !place && !address && !isPrivate && <span className="block text-gray-300">Details to come</span>}
-                </dd>
-              </div>
-              {isUpcoming && (
-                <div>
-                  <dt className="text-sm font-bold uppercase tracking-wider text-green-400">Tickets</dt>
-                  <dd className="mt-1 text-white">
-                    {show.soldOut ? (
-                      <span className="font-bold text-red-400">Sold out</span>
-                    ) : show.ticketUrl ? (
-                      <a href={show.ticketUrl} target="_blank" rel="noopener noreferrer" className="font-bold text-green-400 underline underline-offset-4 hover:text-green-300">
-                        Get tickets<span className="sr-only"> (opens in a new tab)</span>
-                      </a>
-                    ) : (
-                      <span className="text-gray-200">{show.ticketNote || (show.free ? 'Free entry' : 'Ticket info coming soon')}</span>
-                    )}
-                  </dd>
-                </div>
-              )}
-            </dl>
-            {(show.free || show.age21 || show.soldOut) && (
-              <div className="mt-6 flex flex-wrap gap-2">
-                {show.free && <Badge tone="green">Free</Badge>}
-                {show.age21 && <Badge>21+</Badge>}
-                {show.soldOut && <Badge tone="red">Sold out</Badge>}
-              </div>
-            )}
-            {/* Private-show notes can carry an address, so they are not shown. */}
-            {show.notes && !isPrivate && <p className="mt-6 text-lg italic text-purple-100">{show.notes}</p>}
+  {heroLoaded && (
+    <motion.img
+      key={heroIndex}
+      initial={{ opacity: 0.4, scale: 1.05 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ duration: .5, ease: 'easeOut' }}
+      src={heroImages[heroIndex]}
+      alt="Hero Shot"
+      className="absolute inset-0 w-full h-full object-cover brightness-75 transition-all duration-1000"
+    />
+  )}
+
+  <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent z-0" />
+  <div className="relative z-10 text-center px-6">
+    <h1 className="text-5xl md:text-6xl font-extrabold text-white drop-shadow-[0_0_20px_rgba(255,255,255,0.7)] mb-4">
+      {title}
+    </h1>
+    <h2 className="text-2xl text-purple-300 font-semibold drop-shadow-lg">{date}</h2>
+  </div>
+</section>
+
+
+      {/* Flyer + Setlist */}
+      <section className="max-w-7xl mx-auto py-24 px-6">
+        <motion.div initial={{ opacity: 0, y: 100 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.9 }} className="flex flex-col lg:flex-row gap-10 items-center justify-center">
+          <div className="w-full lg:w-1/2">
+            <img
+              src={`/${flyerImage}`}
+              alt="Show Flyer"
+              onClick={() => setFlyerOpen(true)}
+              className={`w-full h-auto rounded-3xl shadow-2xl border-2 border-purple-700 object-contain cursor-pointer transform transition-transform duration-300 ${
+                !isMobile ? 'hover:scale-105' : ''
+              }`}
+            />
           </div>
-        </section>
-
-        {/* Poster + setlist (scroll-reveal, brand-critical) */}
-        {(poster || setlist.length > 0) && (
-          <section className="max-w-7xl mx-auto py-20 px-6">
-            <motion.div
-              initial={{ opacity: 0, y: 80 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.15 }}
-              transition={{ duration: 0.9 }}
-              className="flex flex-col lg:flex-row gap-10 items-center justify-center"
-            >
-              {poster && (
-                <div className="w-full lg:w-1/2 max-w-xl">
-                  <button
-                    type="button"
-                    onClick={() => setPosterOpen(true)}
-                    aria-label={`Enlarge the ${title} poster`}
-                    className="block w-full rounded-3xl focus:outline-none focus-visible:ring-4 focus-visible:ring-green-400"
-                  >
-                    <ResponsiveImage
-                      src={poster}
-                      alt={`${title} show poster`}
-                      sizes="(min-width: 1024px) 45vw, 100vw"
-                      className="w-full h-auto rounded-3xl shadow-2xl border-2 border-purple-700 object-contain transition-transform duration-300 md:hover:scale-105"
-                    />
-                  </button>
-                </div>
-              )}
-              {setlist.length > 0 && (
-                <div className={`w-full ${poster ? 'lg:w-3/5' : 'max-w-4xl'}`}>
-                  <h2
-                    id="setlist"
-                    className={`text-4xl font-extrabold text-green-400 drop-shadow-lg mb-6 scroll-mt-24 ${longSetlist || !poster ? 'text-center' : 'text-left'}`}
-                  >
-                    Setlist
-                  </h2>
-                  <ol
-                    className={`${longSetlist
-                      ? 'grid grid-cols-1 sm:grid-cols-2 gap-x-12 text-center list-none'
-                      : 'list-decimal list-inside text-left'} text-purple-100 text-lg leading-relaxed space-y-2`}
-                  >
-                    {setlist.map((song, i) => (
-                      <li key={`${i}-${song}`}>{song}</li>
-                    ))}
-                  </ol>
-                </div>
-              )}
-            </motion.div>
-          </section>
+          <div className="w-full lg:w-3/5">
+  <div className={`${setlist.length > 20 ? 'w-full flex justify-center mb-6' : 'mb-6'}`}>
+    <h3 className={`text-4xl font-extrabold text-green-400 drop-shadow-lg ${setlist.length > 20 ? 'text-center' : 'text-left'}`}>
+      Setlist
+    </h3>
+  </div>
+  <ul
+    className={`${
+      setlist.length > 20
+        ? 'grid grid-cols-1 sm:grid-cols-2 gap-x-12 text-center'
+        : 'list-disc list-inside text-left'
+    } text-purple-200 text-lg leading-relaxed space-y-2`}
+  >
+    {setlist.map((song, i) => (
+      <li key={i}>
+        {song.link ? (
+          <a
+            href={song.link}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:underline text-green-300"
+          >
+            {song.title}
+          </a>
+        ) : (
+          song.title
         )}
+      </li>
+    ))}
+  </ul>
+</div>
+        </motion.div>
+      </section>
 
-        {posterOpen && poster && (
-          <Lightbox
-            items={[{ key: 'poster', src: poster, alt: `${title} show poster`, caption: '', credit: null }]}
-            index={0}
-            onIndex={() => {}}
-            onClose={() => setPosterOpen(false)}
-            label={`${title} poster`}
-          />
-        )}
+      {/* Flyer Lightbox */}
+      {flyerOpen && (
+        <div className="fixed inset-0 bg-black/90 z-50 flex items-center justify-center px-4">
+          <button onClick={() => setFlyerOpen(false)} className="absolute top-6 right-6 text-white text-4xl">×</button>
+          <img src={`/${flyerImage}`} alt="Show Flyer Fullscreen" className="max-h-[90vh] max-w-[95vw] rounded-xl border border-purple-700 shadow-2xl" />
+        </div>
+      )}
 
-        {/* Videos (click-to-load facades; no iframes until a visitor presses play) */}
-        {videos.length > 0 && (
-          <section className="max-w-6xl mx-auto px-6 pb-20" aria-labelledby="videos">
-            <SectionTitle id="videos">Videos</SectionTitle>
-            <ul className="grid grid-cols-1 sm:grid-cols-2 gap-8">
-              {videos.slice(0, videoCount).map((id, i) => (
-                <li key={id}>
-                  <YouTubeFacade
-                    id={id}
-                    title={`${title} live, video ${i + 1}`}
-                    className="rounded-xl border border-purple-700 shadow-md"
-                  />
-                </li>
+      {/* Media Mode Toggle */}
+      <section className="max-w-6xl mx-auto px-6 pb-20">
+        <motion.div initial={{ opacity: 0, y: 60 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.6 }} className="flex justify-center mb-16">
+          <div className="flex bg-gray-900 border border-purple-800 rounded-full shadow-inner overflow-hidden">
+            {['photos', 'videos'].map((m) => (
+              <button
+                key={m}
+                onClick={() => setMode(m)}
+                className={`px-6 py-2 text-sm font-bold uppercase tracking-wider transition-all duration-300 ${
+                  mode === m ? 'bg-purple-700 text-green-300 shadow-inner' : 'text-purple-400 hover:bg-purple-800'
+                } ${m === 'photos' ? 'rounded-l-full' : 'rounded-r-full'}`}
+              >
+                {m.charAt(0).toUpperCase() + m.slice(1)}
+              </button>
+            ))}
+          </div>
+        </motion.div>
+
+        {/* Photo Grid */}
+        {mode === 'photos' ? (
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
+              {photos.slice(0, visibleCount).map((src, i) => (
+                <motion.img
+                  key={i}
+                  src={src}
+                  alt={`Photo ${i + 1}`}
+                  onClick={() => openLightbox(i)}
+                  whileHover={isMobile ? {} : { scale: 1.05 }}
+                  className="w-full h-64 object-cover rounded-xl border border-purple-700 shadow-md cursor-pointer transition-transform"
+                />
               ))}
-            </ul>
-            {videoCount < videos.length && (
+            </div>
+            {visibleCount < photos.length && (
               <div className="text-center mt-8">
-                <button
-                  type="button"
-                  onClick={() => setVideoCount((n) => n + 6)}
-                  className="rounded-full bg-purple-700 px-6 py-3 font-bold text-white shadow-md hover:bg-purple-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-400"
-                >
-                  More videos ({videos.length - videoCount} left)
+                <button onClick={() => setVisibleCount((v) => v + 15)} className="px-6 py-3 bg-purple-700 hover:bg-purple-600 rounded-full text-white font-bold shadow-md">
+                  Load More Photos
                 </button>
               </div>
             )}
-          </section>
-        )}
-
-        {/* Photos (past shows only) */}
-        {!isUpcoming && (
-          <section className="max-w-6xl mx-auto px-6 pb-20" aria-labelledby="photos">
-            <SectionTitle id="photos">Photos</SectionTitle>
-            {hasPhotos ? (
-              <>
-                <PhotoGrid items={photos.items} label={`${title} photos`} />
-                {photos.album?.credit && (
-                  <p className="mt-4 text-center text-sm text-gray-300">Photos: {photos.album.credit}</p>
-                )}
-              </>
-            ) : photos.loading ? (
-              <p className="text-center text-gray-300" role="status">Loading photos…</p>
-            ) : (
-              <EmptyState title="Photos coming soon">
-                <p>
-                  Follow{' '}
-                  <a href={SOCIAL.instagram} target="_blank" rel="noopener noreferrer" className="font-bold text-green-400 underline underline-offset-4 hover:text-green-300">
-                    {instagramHandle()}
-                  </a>{' '}
-                  on Instagram for shots from this one.
-                </p>
-              </EmptyState>
+          </>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
+              {videos.slice(0, visibleVideoCount).map((id, i) => (
+                <motion.div
+                  key={i}
+                  initial={{ opacity: 0, y: 40 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.4, delay: i * 0.1 }}
+                  viewport={{ once: true }}
+                >
+                  <iframe
+                    src={`https://www.youtube.com/embed/${id}`}
+                    title={`Video ${i + 1}`}
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                    className="w-full aspect-video rounded-xl border border-purple-700 shadow-md"
+                  ></iframe>
+                </motion.div>
+              ))}
+            </div>
+            {visibleVideoCount < videos.length && (
+              <div className="text-center mt-8">
+                <button onClick={() => setVisibleVideoCount((v) => v + 9)} className="px-6 py-3 bg-purple-700 hover:bg-purple-600 rounded-full text-white font-bold shadow-md">
+                  Load More Videos
+                </button>
+              </div>
             )}
-          </section>
+          </>
         )}
+      </section>
 
-        <nav aria-label="More shows" className="flex flex-wrap justify-center gap-4 px-6 pb-16">
-          <Link to="/past-shows" className={BTN_SECONDARY}>← Past shows</Link>
-          <Link to="/shows" className={BTN_SECONDARY}>Upcoming shows</Link>
-        </nav>
+      {/* Lightbox */}
+      {lightboxIndex !== null && (
+        <div className="fixed inset-0 bg-black/90 z-50 flex flex-col items-center justify-center px-4">
+          <button onClick={closeLightbox} className="absolute top-6 right-6 text-white text-4xl">×</button>
+          <button onClick={prevLightbox} className="absolute left-4 top-1/2 transform -translate-y-1/2 text-white text-4xl px-4 hover:text-purple-400">‹</button>
+          <img src={photos[lightboxIndex]} alt="Fullscreen" className="max-h-[80vh] max-w-[90vw] rounded-lg border border-purple-700 shadow-xl" />
+          <button onClick={nextLightbox} className="absolute right-4 top-1/2 transform -translate-y-1/2 text-white text-4xl px-4 hover:text-purple-400">›</button>
+        </div>
+      )}
+
+      <div className="text-center pb-10">
+        <Link to="/past-shows" className={`text-purple-400 px-6 font-bold text-lg transition ${!isMobile ? 'hover:underline' : ''}`}>
+          ← View Previous Shows
+        </Link>
       </div>
-    </MotionConfig>
+
+      <footer className="bg-black py-6 text-center text-sm text-gray-500">
+        <p>© 2025 Vanylla Godzylla. All rights reserved.</p>
+        <p>
+          Follow us:
+          <a href="https://instagram.com/vanylla.godzylla" className="hover:text-pink-400 ml-1">Instagram</a> •
+          <a href="#" className={`ml-1 transition ${!isMobile ? 'hover:text-blue-400' : ''}`}>Facebook</a> •
+          <a href="https://www.youtube.com/@vanyllagodzylla1282" className={`ml-1 transition ${!isMobile ? 'hover:text-red-500' : ''}`}>YouTube</a>
+        </p>
+      </footer>
+    </main>
   );
 }

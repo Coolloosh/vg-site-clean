@@ -1,107 +1,81 @@
-// /gallery/videos/:slug — every video from one show, as click-to-load YouTube facades
-// (no iframe is created until a visitor presses play).
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import usePageMeta from './hooks/usePageMeta';
-import useShows, { formatShowDate, formatShowPlace } from './data/useShows.js';
-import YouTubeFacade from './components/YouTubeFacade.jsx';
-import { ShowsHero, EmptyState } from './components/ShowMedia.jsx';
-import { showHero, showPath, showVideos, BTN_PRIMARY, BTN_SECONDARY } from './components/showMedia.js';
-
-const PAGE = 8;
+import PageHero from './PageHero';
+import { showData } from './videoData';
 
 export default function VideoGalleryDetail() {
+  const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
   const { slug } = useParams();
-  const { bySlug, loading } = useShows();
-  const show = bySlug(slug);
-  const [count, setCount] = useState(PAGE);
+  const [visibleCount, setVisibleCount] = useState(4);
+  const loadRef = useRef(null);
 
-  const videos = show ? showVideos(show) : [];
-  const title = show?.title || 'Videos';
-  const date = show ? formatShowDate(show, { weekday: false, month: 'long', year: true }) : '';
-  const place = show ? formatShowPlace(show) : '';
+  const gallery = showData[slug];
+  const { pagetitle, heroImages, videos } = gallery || {};
 
-  usePageMeta(show
-    ? {
-      title: `${title} videos`,
-      description: `Live videos of Vanylla Godzylla${title ? ` at ${title}` : ''}${date ? `, ${date}` : ''}.`,
-      image: showHero(show),
-      canonicalPath: `/gallery/videos/${encodeURIComponent(show.slug)}`,
-    }
-    : { title: loading ? 'Videos' : 'Videos not found', noindex: !loading });
-
-  if (!show) {
-    if (loading) {
-      return (
-        <section className="min-h-[70vh] flex items-center justify-center bg-black px-6 pt-32 text-center" role="status">
-          <p className="text-xl text-purple-200">Loading videos…</p>
-        </section>
-      );
-    }
-    return (
-      <section className="min-h-[80vh] flex flex-col items-center justify-center bg-black px-6 pt-40 pb-24 text-center text-white">
-        <h1 className="text-4xl md:text-5xl font-extrabold text-green-400 mb-6">We can&rsquo;t find those videos.</h1>
-        <p className="max-w-xl text-lg text-gray-200 mb-10">The link may be old. Browse every show&rsquo;s videos instead.</p>
-        <div className="flex flex-wrap justify-center gap-4">
-          <Link to="/gallery/videos" className={BTN_PRIMARY}>All videos</Link>
-          <Link to="/past-shows" className={BTN_SECONDARY}>Past shows</Link>
-        </div>
-      </section>
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setVisibleCount((prev) => Math.min(prev + 4, videos.length));
+        }
+      },
+      { threshold: 0.5 }
     );
-  }
+
+    if (loadRef.current && visibleCount < videos.length) {
+      observer.observe(loadRef.current);
+    }
+
+    return () => {
+      if (loadRef.current) observer.unobserve(loadRef.current);
+    };
+  }, [visibleCount, videos.length]);
 
   return (
-    <div className="bg-black text-white font-sans overflow-x-hidden">
-      <ShowsHero
-        image={showHero(show)}
-        alt={`Vanylla Godzylla live — ${title}`}
-        eyebrow="Live videos"
-        title={title}
-        subtitle={[date, place].filter(Boolean).join(' · ')}
-      >
-        <Link to={showPath(show)} className={BTN_PRIMARY}>Setlist &amp; photos</Link>
-      </ShowsHero>
+    <main className="min-h-screen bg-black text-white font-sans overflow-x-hidden">
+      <PageHero
+        image={heroImages?.[0] || '/fallback.jpg'}
+        title={pagetitle}
+      />
 
-      <section aria-label={`${title} videos`} className="max-w-6xl mx-auto px-6 py-16">
-        {videos.length > 0 ? (
-          <>
-            <ul className="grid grid-cols-1 sm:grid-cols-2 gap-8 md:gap-10">
-              {videos.slice(0, count).map((id, i) => (
-                <li key={id}>
-                  <YouTubeFacade
-                    id={id}
-                    title={`${title} live, video ${i + 1}`}
-                    className="rounded-xl border border-purple-700 shadow-lg"
-                  />
-                </li>
-              ))}
-            </ul>
-            <div className="mt-8 flex flex-col items-center gap-3">
-              <p className="text-sm text-gray-300" aria-live="polite">
-                Showing {Math.min(count, videos.length)} of {videos.length} videos
-              </p>
-              {count < videos.length && (
-                <button
-                  type="button"
-                  onClick={() => setCount((n) => n + PAGE)}
-                  className="rounded-full bg-purple-700 px-6 py-3 font-bold text-white shadow-md hover:bg-purple-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-400"
-                >
-                  Load more videos
-                </button>
-              )}
+      <section className="max-w-6xl mx-auto py-15 px-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-10">
+          {videos.slice(0, visibleCount).map((id, i) => (
+            <div key={i} className="rounded-xl border border-purple-700 shadow-lg overflow-hidden bg-gray-950">
+              <iframe
+                src={`https://www.youtube.com/embed/${id}`}
+                title={`Video ${i + 1}`}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+                className="w-full aspect-video"
+              ></iframe>
             </div>
-          </>
-        ) : (
-          <EmptyState title="Videos coming soon">
-            <p>No videos from this show yet.</p>
-          </EmptyState>
-        )}
-      </section>
+          ))}
+        </div>
+        <div ref={loadRef} className="h-12 mt-8 flex justify-center items-center text-purple-400 text-sm">
+          {visibleCount < videos.length ? 'Loading more videos...' : 'All videos loaded'}
+        </div>
+        <div className="text-center pb-10">
+          <Link
+            to="/past-shows"
+            className={`text-purple-400 px-6 font-bold text-lg transition ${
+              !isMobile ? 'hover:underline' : ''
+            }`}
+          >
+            ← View Previous Shows
+          </Link>
+        </div>
 
-      <nav aria-label="More videos" className="flex flex-wrap justify-center gap-4 px-6 pb-16">
-        <Link to="/gallery/videos" className={BTN_SECONDARY}>← All videos</Link>
-        <Link to="/past-shows" className={BTN_SECONDARY}>Past shows</Link>
-      </nav>
-    </div>
+        <footer className="bg-black py-6 text-center text-sm text-gray-500">
+          <p>© 2025 Vanylla Godzylla. All rights reserved.</p>
+          <p>
+            Follow us:
+            <a href="https://instagram.com/vanylla.godzylla" className="hover:text-pink-400 ml-1">Instagram</a> •
+            <a href="#" className={`ml-1 transition ${!isMobile ? 'hover:text-blue-400' : ''}`}>Facebook</a> •
+            <a href="https://www.youtube.com/@vanyllagodzylla1282" className={`ml-1 transition ${!isMobile ? 'hover:text-red-500' : ''}`}>YouTube</a>
+          </p>
+        </footer>
+      </section>
+    </main>
   );
 }

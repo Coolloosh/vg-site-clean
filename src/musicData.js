@@ -1,21 +1,5 @@
 
-// Original songs. Every entry is a track on the album "Where The Angels Burn"
-// (Spotify album 2138PDwIbHrWitAecJMAz3, released 2024-12-12 per Spotify; all 12 track IDs below
-// were checked against Spotify's public embed metadata on 2026-12-10).
-//
-// `id` is the URL (/music/<id>): never change it. Newer releases (FRM, 111, Beautiful Tragedy)
-// come from Spotify through src/data/useReleases.js; lyrics/videos for them go in
-// src/data/releaseExtras.js. Pages must read `spotifyLink` (`spotifyUrl` is an alias added below).
-export const ALBUM_WHERE_THE_ANGELS_BURN = {
-  id: "2138PDwIbHrWitAecJMAz3",
-  title: "Where The Angels Burn",
-  type: "album",
-  releaseDate: "2024-12-12",
-  spotifyLink: "https://open.spotify.com/album/2138PDwIbHrWitAecJMAz3",
-  cover: "/album.jpeg",
-};
-
-const rawOriginalReleases = [
+export const originalReleases = [
     {
       id: 'nothing-left',
       title: 'Nothing Left',
@@ -254,7 +238,7 @@ Polished through time bearing through your changes`
     },
     {
       id: 'cocaine',
-      title: "(Like It's) Cocaine", // Spotify title; was "Cocaine"
+      title: 'Cocaine',
       cover: '/song7.webp',
       youtubeId: 'dShoCY-OTYA',
       spotifyLink: 'https://open.spotify.com/track/2jVaqY1aG3MfcU9rHK96Ti?si=c38b71d594104e91',
@@ -502,15 +486,6 @@ We never learn`
     }
   ];
 
-export const originalReleases = rawOriginalReleases.map((track, index) => ({
-  ...track,
-  spotifyUrl: track.spotifyLink, // alias: MusicRelease.jsx reads spotifyUrl
-  releaseDate: ALBUM_WHERE_THE_ANGELS_BURN.releaseDate,
-  releaseType: "album-track",
-  album: ALBUM_WHERE_THE_ANGELS_BURN.title,
-  trackNumber: index + 1, // file order = Spotify album order (checked 2026-12-10)
-}));
-
   export const coverReleases = [
     { id: 'aceofspades', title: 'Ace of Spades', originalArtist: 'Motorhead'/*we did with matty but no footage i believe so taco*/},
     { id: 'allstar', title: 'All Star', originalArtist: 'Smash Mouth' , youtubeId: '0bbTDkS3O-0' /*shaun*/},
@@ -591,7 +566,7 @@ export const originalReleases = rawOriginalReleases.map((track, index) => ({
     { id: 'petsematary', title: 'Pet Sematary', originalArtist: 'Ramones', /*Shaun*/ },
     { id: 'phineas', title: 'Phineas and Ferb Theme', originalArtist: 'Bowling For Soup', youtubeId: 'mpwnXv748rM' /*shaun basement*/ },
     { id: 'plush', title: 'Plush', originalArtist: 'Stone Temple Pilots', youtubeId: 'kiir280QEVM' },
-    { id: 'purplehaze', title: 'Purple Haze', originalArtist: 'Jimi Hendrix', /*shaun*/ },
+    { id: 'purplehaze', title: 'Purple Haze', originalArtist: 'Jimmy Hendrix', /*shaun*/ },
     { id: 'rockandroll', title: 'Rock and Roll', originalArtist: 'Led Zeppelin', youtubeId: 'DIrAlowrF1c' },
     { id: 'roundandround', title: 'Round and Round', originalArtist: 'Ratt', youtubeId: 'HFp11wRtp9o'/*shaun taco*/ },
     { id: 'runnin', title: 'Runnin’ With the Devil', originalArtist: 'Van Halen', /*shaun*/ },

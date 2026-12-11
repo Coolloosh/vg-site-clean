@@ -1,207 +1,376 @@
-// Home "Gallery" strip: photos / videos toggle, swipeable two-row strip, lightbox.
-// Video tiles are YouTube thumbnails; the player only loads after a click (no hidden iframes).
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import ResponsiveImage from './media/ResponsiveImage';
-import YouTubeFacade from './components/YouTubeFacade';
 
 const galleryImages = [
-  { src: '/gal1.jpeg', caption: '' },
-  { src: '/gal2.JPG', caption: 'Backstage Mayhem' },
-  { src: '/gal3.JPG', caption: 'Monster Riff Night' },
-  { src: '/music5.png', caption: 'Green Room Glow' },
-  { src: '/gal5.JPG', caption: 'Festival Chaos' },
-  { src: '/music2.png', caption: 'Purple Reign' },
-  { src: '/graphic1.JPG', caption: 'Encore Madness' },
-  { src: '/graphic2.JPG', caption: 'Wall of Sound' },
-  { src: '/graphic3.JPG', caption: 'Stomp Night' },
-  { src: '/graphic4.JPG', caption: 'Neon Rage' },
+  { src: "/gal1.jpeg", caption: "" },
+  { src: "/gal2.JPG", caption: "Backstage Mayhem" },
+  { src: "/gal3.JPG", caption: "Monster Riff Night" },
+  { src: "/music5.png", caption: "Green Room Glow" },
+  { src: "/gal5.JPG", caption: "Festival Chaos" },
+  { src: "/music2.png", caption: "Purple Reign" },
+  { src: "/graphic1.JPG", caption: "Encore Madness" },
+  { src: "/graphic2.JPG", caption: "Wall of Sound" },
+  { src: "/graphic3.JPG", caption: "Stomp Night" },
+  { src: "/graphic4.JPG", caption: "Neon Rage" }
 ];
 
 const allVideoIds = [
-  '9zDsu2xnZ4o', 'y24aql36I58', 'x7QgbM5OP8w', 'QnmqPBqNzJg',
-  'I1LZYzhfbrY', 'IG80oxtxufw', 'lKAoMPVZjPA',
+  "9zDsu2xnZ4o", "y24aql36I58", "x7QgbM5OP8w", "QnmqPBqNzJg",
+  "I1LZYzhfbrY", "IG80oxtxufw", "lKAoMPVZjPA"
 ];
 
-const photoAlt = (p, i) => (p.caption ? `Vanylla Godzylla live: ${p.caption}` : `Vanylla Godzylla live photo ${i + 1}`);
-const videoTitle = (i) => `Vanylla Godzylla live video ${i + 1}`;
+export default function GalleryTeaser() {
+  const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+  const [mode, setMode] = useState("photos");
+  const [columnIndexPhoto, setColumnIndexPhoto] = useState(0);
+  const [columnIndexVideo, setColumnIndexVideo] = useState(0);
+  const [barMode, setBarMode] = useState("photos");
+  const [fadeClass, setFadeClass] = useState("opacity-100");
+  const [lightboxIndex, setLightboxIndex] = useState(null);
+  const [lightboxMode, setLightboxMode] = useState("photos");
+  const [touchStartX, setTouchStartX] = useState(null);
+  const [visibleColumns, setVisibleColumns] = useState(3);
 
-const TAB = 'px-4 py-2 text-sm font-bold uppercase tracking-wider transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-green-300';
+  const scrollRefPhoto = useRef(null);
+  const scrollRefVideo = useRef(null);
 
-function pairs(list) {
-  const out = [];
-  for (let i = 0; i < list.length; i += 2) out.push([i, i + 1].filter((j) => j < list.length));
-  return out;
-}
+  const isPhotos = mode === 'photos';
+  const scrollRef = isPhotos ? scrollRefPhoto : scrollRefVideo;
+  const items = isPhotos ? galleryImages : allVideoIds;
+  const itemsPerColumn = 2;
+  const totalColumns = Math.ceil(items.length / itemsPerColumn);
+  const scrollSteps = Math.max(1, totalColumns - visibleColumns + 1);
 
-function Lightbox({ mode, index, onClose, onPrev, onNext }) {
-  const closeRef = useRef(null);
-  const touchX = useRef(null);
+  const [windowWidth, setWindowWidth] = useState(window.innerWidth);
+
+  const closeLightbox = () => setLightboxIndex(null);
+
+const prevLightbox = () => {
+  if (lightboxIndex !== null) {
+    setLightboxIndex((prev) =>
+      prev === 0 ? (lightboxMode === 'photos' ? galleryImages.length - 1 : allVideoIds.length - 1) : prev - 1
+    );
+  }
+};
+
+const nextLightbox = () => {
+  if (lightboxIndex !== null) {
+    setLightboxIndex((prev) =>
+      prev === (lightboxMode === 'photos' ? galleryImages.length - 1 : allVideoIds.length - 1) ? 0 : prev + 1
+    );
+  }
+};
+
+const handleTouchStart = (e) => {
+  setTouchStartX(e.changedTouches[0].clientX);
+};
+
+const handleTouchEnd = (e) => {
+  if (touchStartX === null) return;
+  const endX = e.changedTouches[0].clientX;
+  const deltaX = endX - touchStartX;
+
+  if (Math.abs(deltaX) > 50) {
+    if (deltaX < 0) nextLightbox();
+    else prevLightbox();
+  }
+  setTouchStartX(null);
+};
 
   useEffect(() => {
-    const prevFocus = document.activeElement;
-    closeRef.current?.focus();
-    const onKey = (e) => {
-      if (e.key === 'Escape') onClose();
-      else if (e.key === 'ArrowLeft') onPrev();
-      else if (e.key === 'ArrowRight') onNext();
+    const container = scrollRef.current;
+    if (!container) return;
+  
+    const updateColumns = () => {
+      const containerWidth = container.offsetWidth;
+      const cardWidth = container.scrollWidth / totalColumns;
+      const visibleCols = Math.floor(containerWidth / cardWidth);
+      setVisibleColumns(Math.max(1, visibleCols));
     };
-    document.addEventListener('keydown', onKey);
-    const { overflow } = document.body.style;
-    document.body.style.overflow = 'hidden';
+  
+    const handleResize = () => {
+      updateColumns();
+      setWindowWidth(window.innerWidth);
+    };
+  
+    const handleScroll = () => {
+      const columnWidth = container.scrollWidth / totalColumns;
+      const index = Math.round(container.scrollLeft / columnWidth);
+      if (isPhotos) {
+        setColumnIndexPhoto(index);
+      } else {
+        setColumnIndexVideo(index);
+      }
+    };
+  
+    updateColumns();
+    container.addEventListener('scroll', handleScroll);
+    window.addEventListener('resize', handleResize);
+  
     return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = overflow;
-      prevFocus?.focus?.();
+      container.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('resize', handleResize);
     };
-  }, [onClose, onPrev, onNext]);
+  }, [mode]);
 
-  const photo = mode === 'photos' ? galleryImages[index] : null;
-  const label = photo ? photoAlt(photo, index) : videoTitle(index);
+    const handleResize = () => {
+      updateColumns();
+      setWindowWidth(window.innerWidth);
+    };
+
+  const scrollToColumn = (index) => {
+    const container = scrollRef.current;
+    if (container) {
+      const columnWidth = container.scrollWidth / totalColumns;
+      container.scrollTo({ left: columnWidth * index, behavior: 'smooth' });
+    }
+  };
+
+  const scroll = (direction) => {
+    const currentIndex = isPhotos ? columnIndexPhoto : columnIndexVideo;
+    const newIndex = Math.max(0, Math.min(currentIndex + (direction === 'left' ? -1 : 1), scrollSteps - 1));
+    if (isPhotos) {
+      setColumnIndexPhoto(newIndex);
+    } else {
+      setColumnIndexVideo(newIndex);
+    }
+    scrollToColumn(newIndex);
+  };
+
+  const handleModeChange = (newMode) => {
+    setFadeClass("opacity-0");
+    setBarMode("neutral");
+    setMode(newMode);
+    setTimeout(() => {
+      setBarMode(newMode);
+      setTimeout(() => {
+        setFadeClass("opacity-100");
+      }, 100);
+    }, 10);
+  };
+
+  const handleTouchStartMain = (e) => {
+    setTouchStartX(e.changedTouches[0].clientX);
+  };
+
+  const handleTouchEndMain = (e) => {
+    const endX = e.changedTouches[0].clientX;
+    const deltaX = endX - touchStartX;
+    
+    if (Math.abs(deltaX) > 50) {   // Only strong enough swipe triggers
+      if (deltaX < 0) scroll('right');
+      else scroll('left');
+    }
+  };
+
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={label}
-      className="fixed inset-0 z-[70] flex flex-col items-center justify-center bg-black/95 px-4"
-      onTouchStart={(e) => { touchX.current = e.changedTouches[0].clientX; }}
-      onTouchEnd={(e) => {
-        if (touchX.current == null) return;
-        const dx = e.changedTouches[0].clientX - touchX.current;
-        if (Math.abs(dx) > 50) (dx < 0 ? onNext : onPrev)();
-        touchX.current = null;
-      }}
+    <section id="gallery" className="bg-black py-20 px-4 sm:px-6 max-w-7xl mx-auto border-t border-purple-800/40">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+        <h2 className="hidden sm:block text-4xl font-extrabold text-purple-400 tracking-wide uppercase text-left">Gallery</h2>
+
+        {/* Mobile Row */}
+        <div className="w-full flex sm:hidden justify-between items-center">
+          <div className="flex items-center border border-purple-800 rounded-md bg-gradient-to-br from-gray-950 via-black to-gray-900 shadow-inner shadow-purple-900 backdrop-blur-sm overflow-hidden">
+            <button
+              onClick={() => handleModeChange("photos")}
+              className={`px-4 py-2 text-sm font-bold uppercase tracking-wider transition-all duration-200 ${
+                isPhotos ? "bg-purple-700 text-green-300 shadow-inner" : "text-purple-400 hover:text-white"
+              }`}
+            >
+              Photos
+            </button>
+            <div className="w-px bg-purple-600 opacity-50 h-5" />
+            <button
+              onClick={() => handleModeChange("videos")}
+              className={`px-4 py-2 text-sm font-bold uppercase tracking-wider transition-all duration-200 ${
+                !isPhotos ? "bg-purple-700 text-green-300 shadow-inner" : "text-purple-400 hover:text-white"
+              }`}
+            >
+              Videos
+            </button>
+          </div>
+
+          <Link
+            to={isPhotos ? "/gallery/photos" : "/gallery/videos"}
+            className="text-green-400 hover:text-green-300 text-sm font-semibold tracking-wide transition ml-4"
+          >
+            {isPhotos ? "More Photos →" : "More Videos →"}
+          </Link>
+        </div>
+
+        {/* Desktop Layout Fixed (not completely, the button is centered using negative margin, which means it's out of place when page is shrunk and not yet in mobile view*/}
+        <div className="hidden sm:flex justify-between items-center w-full">
+          <div className="w-1/3" />
+          <div className="flex justify-center w-1/3 pr-6">
+            <div className="flex items-center border border-purple-800 rounded-md bg-gradient-to-br from-gray-950 via-black to-gray-900 shadow-inner shadow-purple-900 backdrop-blur-sm overflow-hidden -ml-40">
+              <button
+                onClick={() => handleModeChange("photos")}
+                className={`px-4 py-2 text-sm font-bold uppercase tracking-wider transition-all duration-200 ${
+                  isPhotos ? "bg-purple-700 text-green-300 shadow-inner" : "text-purple-400 hover:text-white"
+                }`}
+              >
+                Photos
+              </button>
+              <div className="w-px bg-purple-600 opacity-50 h-5" />
+              <button
+                onClick={() => handleModeChange("videos")}
+                className={`px-4 py-2 text-sm font-bold uppercase tracking-wider transition-all duration-200 ${
+                  !isPhotos ? "bg-purple-700 text-green-300 shadow-inner" : "text-purple-400 hover:text-white"
+                }`}
+              >
+                Videos
+              </button>
+            </div>
+          </div>
+          <div className="flex justify-end w-1/3">
+            <Link
+              to={isPhotos ? "/gallery/photos" : "/gallery/videos"}
+              className="text-green-400 hover:text-green-300 text-sm sm:text-base font-semibold tracking-wide transition"
+            >
+              {isPhotos ? "More Photos →" : "More Videos →"}
+            </Link>
+          </div>
+        </div>
+      </div>
+
+
+
+      <div className="relative bg-gradient-to-b from-black via-gray-950 to-black p-4 rounded-2xl shadow-2xl border border-purple-900/50">
+      <div
+  ref={scrollRefPhoto}
+  className={`transition-opacity duration-500 ${isPhotos ? fadeClass + ' block overflow-x-auto scrollbar-hide scroll-smooth' : 'hidden'}`}
+  onTouchStart={handleTouchStartMain}
+  onTouchEnd={handleTouchEndMain}
+  style={{
+    WebkitOverflowScrolling: isMobile ? 'touch' : undefined,
+    overscrollBehavior: isMobile ? 'none' : undefined,
+    overflowY: 'hidden',
+    overflowX: 'auto',
+    touchAction: isMobile ? 'pan-y pan-x' : undefined,
+    scrollSnapType: 'x mandatory'
+  }}
+>
+
+      <div className="flex w-max gap-6">
+            {Array.from({ length: Math.ceil(galleryImages.length / itemsPerColumn) }, (_, colIndex) => (
+              <div
+              key={colIndex}
+              className="flex flex-col gap-6 w-[380px] flex-shrink-0"
+              style={{ scrollSnapAlign: 'start' }}
+            >
+                {[0, 1].map((rowIndex) => {
+                  const item = galleryImages[colIndex * itemsPerColumn + rowIndex];
+                  return item ? (
+                    <div key={rowIndex} className="h-48 cursor-pointer">
+                      <img
+                        src={item.src}
+                        alt={item.caption}
+                        className={`rounded-xl object-cover h-full w-full border border-purple-800 shadow-md ${
+                          !isMobile ? 'hover:shadow-purple-600 hover:scale-[1.03]' : ''
+                        } transition-transform duration-300 ease-out`}                      
+                        onClick={() => { setLightboxMode("photos"); setLightboxIndex(colIndex * 2 + rowIndex); }}
+                      />
+                    </div>
+                  ) : null;
+                })}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div
+  ref={scrollRefVideo}
+  className={`transition-opacity duration-500 ${!isPhotos ? fadeClass + ' block overflow-x-auto scrollbar-hide scroll-smooth' : 'hidden'}`}
+  onTouchStart={handleTouchStartMain}
+  onTouchEnd={handleTouchEndMain}
+  style={{ overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch' }}
+>
+         <div className="flex w-max gap-6">
+            {Array.from({ length: Math.ceil(allVideoIds.length / itemsPerColumn) }, (_, colIndex) => (
+              <div key={colIndex} className="flex flex-col gap-6 w-[380px] flex-shrink-0">
+                {[0, 1].map((rowIndex) => {
+                  const index = colIndex * 2 + rowIndex;
+                  const item = allVideoIds[index];
+                  return item ? (
+                    <div
+  key={rowIndex}
+  className={`h-48 cursor-pointer transition-transform duration-300 ${
+    !isMobile ? 'hover:scale-[1.03] hover:shadow-purple-600' : ''
+  }`}
+  onClick={() => {
+    setLightboxMode("videos");
+    setLightboxIndex(index);
+  }}
+  onTouchStart={handleTouchStartMain}
+  onTouchEnd={handleTouchEndMain}
+>
+  <div className="h-48 w-full rounded-xl border border-purple-800 shadow-md overflow-hidden">
+    <iframe
+      src={`https://www.youtube.com/embed/${item}`}
+      title={`Vanylla Godzylla Video ${index + 1}`}
+      frameBorder="0"
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+      allowFullScreen
+      className="w-full h-full pointer-events-none"
+    ></iframe>
+  </div>
+</div>
+                  ) : null;
+                })}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex justify-between items-center mt-6">
+          <div className="relative flex-1 h-2 bg-purple-800 rounded-full overflow-hidden flex cursor-pointer">
+            {(barMode === "photos" ? galleryImages : allVideoIds).slice(0, scrollSteps).map((_, i) => (
+              <div
+                key={i}
+                className={`transition-all duration-300 h-full ${i === (isPhotos ? columnIndexPhoto : columnIndexVideo)
+                  ? 'bg-green-400 shadow shadow-green-500/30'
+                  : 'bg-purple-800'} flex-1`}
+                onClick={() => {
+                  isPhotos ? setColumnIndexPhoto(i) : setColumnIndexVideo(i);
+                  scrollToColumn(i);
+                }}
+              />
+            ))}
+          </div>
+          {windowWidth >= 640 && (
+  <div className="flex gap-4 ml-4">
+    <button
+      onClick={() => scroll('left')}
+      className="bg-gray-800 hover:bg-purple-700 text-purple-300 hover:text-white p-2 rounded-lg shadow-md transition-all"
     >
-      <button ref={closeRef} type="button" onClick={onClose} className="absolute right-4 top-4 h-12 w-12 text-4xl text-white hover:text-green-400" aria-label="Close">
-        <span aria-hidden="true">×</span>
-      </button>
-      <button type="button" onClick={onPrev} className="absolute left-1 sm:left-4 top-1/2 z-10 -translate-y-1/2 px-3 py-2 text-4xl text-white hover:text-purple-400" aria-label="Previous">
-        <span aria-hidden="true">‹</span>
-      </button>
-      {photo ? (
-        <>
-          <ResponsiveImage
-            key={photo.src}
-            src={photo.src}
-            alt={label}
-            sizes="90vw"
-            loading="eager"
-            className="max-h-[80vh] max-w-[88vw] w-auto h-auto rounded-xl object-contain shadow-xl"
-          />
-          {photo.caption && <p className="mt-4 text-center text-lg text-purple-200">{photo.caption}</p>}
-        </>
-      ) : (
-        <div className="w-[88vw] max-w-[800px]">
-          <YouTubeFacade key={allVideoIds[index]} id={allVideoIds[index]} title={label} className="rounded-xl border border-purple-500 shadow-lg" />
+      <ChevronLeft size={22} />
+    </button>
+    <button
+      onClick={() => scroll('right')}
+      className="bg-gray-800 hover:bg-purple-700 text-purple-300 hover:text-white p-2 rounded-lg shadow-md transition-all"
+    >
+      <ChevronRight size={22} />
+    </button>
+  </div>
+)}
+        </div>
+      </div>
+
+      {lightboxIndex !== null && (
+        <div className="fixed inset-0 bg-black/90 flex flex-col items-center justify-center z-50 px-4" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
+          <button onClick={closeLightbox} className="absolute top-6 right-6 text-white text-4xl">×</button>
+          <button onClick={prevLightbox} className="absolute left-4 top-1/2 transform -translate-y-1/2 text-white text-4xl px-4 py-2 hover:text-purple-400">‹</button>
+          {lightboxMode === 'photos' ? (
+            <img src={galleryImages[lightboxIndex].src} alt={`Zoomed ${lightboxIndex + 1}`} className="max-h-[80vh] max-w-[90vw] rounded-xl shadow-xl" />
+          ) : (
+            <iframe src={`https://www.youtube.com/embed/${allVideoIds[lightboxIndex]}`} className="w-[90vw] h-[70vh] max-w-[800px] rounded-xl border border-purple-500 shadow-lg" title="Zoomed Video" frameBorder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen></iframe>
+          )}
+          {lightboxMode === 'photos' && <p className="mt-4 text-center text-purple-300 text-lg">{galleryImages[lightboxIndex].caption}</p>}
+          <button onClick={nextLightbox} className="absolute right-4 top-1/2 transform -translate-y-1/2 text-white text-4xl px-4 py-2 hover:text-purple-400">›</button>
         </div>
       )}
-      <button type="button" onClick={onNext} className="absolute right-1 sm:right-4 top-1/2 z-10 -translate-y-1/2 px-3 py-2 text-4xl text-white hover:text-purple-400" aria-label="Next">
-        <span aria-hidden="true">›</span>
-      </button>
-    </div>
-  );
-}
-
-export default function GalleryTeaser() {
-  const [mode, setMode] = useState('photos');
-  const [lightbox, setLightbox] = useState(null); // index or null
-  const scrollRef = useRef(null);
-  const isPhotos = mode === 'photos';
-  const count = isPhotos ? galleryImages.length : allVideoIds.length;
-
-  const close = useCallback(() => setLightbox(null), []);
-  const prev = useCallback(() => setLightbox((i) => (i === null ? i : (i - 1 + count) % count)), [count]);
-  const next = useCallback(() => setLightbox((i) => (i === null ? i : (i + 1) % count)), [count]);
-
-  const scroll = (dir) => {
-    const el = scrollRef.current;
-    if (el) el.scrollBy({ left: (dir === 'left' ? -1 : 1) * 404, behavior: 'smooth' });
-  };
-
-  const switchMode = (m) => {
-    setMode(m);
-    if (scrollRef.current) scrollRef.current.scrollLeft = 0;
-  };
-
-  const moreLink = (
-    <Link
-      to={isPhotos ? '/gallery/photos' : '/gallery/videos'}
-      className="text-sm sm:text-base font-semibold tracking-wide text-green-400 transition hover:text-green-300"
-    >
-      {isPhotos ? 'More photos →' : 'More videos →'}
-    </Link>
-  );
-
-  const tile = 'block h-40 sm:h-48 w-full overflow-hidden rounded-xl border border-purple-800 shadow-md transition-transform duration-300 ease-out md:hover:scale-[1.03] md:hover:shadow-purple-600 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-green-400';
-
-  return (
-    <section id="gallery" aria-labelledby="home-gallery-heading" className="mx-auto max-w-7xl border-t border-purple-800/40 bg-black px-4 py-20 sm:px-6">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <h2 id="home-gallery-heading" className="text-4xl font-extrabold uppercase tracking-wide text-purple-400">Gallery</h2>
-        <div className="order-3 sm:order-2 flex items-center overflow-hidden rounded-md border border-purple-800 bg-gradient-to-br from-gray-950 via-black to-gray-900 shadow-inner shadow-purple-900" role="group" aria-label="Gallery type">
-          <button type="button" onClick={() => switchMode('photos')} aria-pressed={isPhotos} className={`${TAB} ${isPhotos ? 'bg-purple-700 text-green-300 shadow-inner' : 'text-purple-300 hover:text-white'}`}>
-            Photos
-          </button>
-          <div className="h-5 w-px bg-purple-600 opacity-50" />
-          <button type="button" onClick={() => switchMode('videos')} aria-pressed={!isPhotos} className={`${TAB} ${!isPhotos ? 'bg-purple-700 text-green-300 shadow-inner' : 'text-purple-300 hover:text-white'}`}>
-            Videos
-          </button>
-        </div>
-        <div className="order-2 sm:order-3">{moreLink}</div>
-      </div>
-
-      <div className="relative rounded-2xl border border-purple-900/50 bg-gradient-to-b from-black via-gray-950 to-black p-4 shadow-2xl">
-        <ul
-          ref={scrollRef}
-          key={mode}
-          className="flex snap-x snap-mandatory gap-4 sm:gap-6 overflow-x-auto overscroll-x-contain scroll-smooth scrollbar-hide animate-fade-in"
-        >
-          {pairs(isPhotos ? galleryImages : allVideoIds).map((col) => (
-            <li key={col[0]} className="flex w-[78vw] max-w-[380px] shrink-0 snap-start flex-col gap-4 sm:gap-6">
-              {col.map((i) => (isPhotos ? (
-                <button key={i} type="button" onClick={() => setLightbox(i)} className={tile} aria-label={`Open photo: ${photoAlt(galleryImages[i], i)}`}>
-                  <ResponsiveImage
-                    src={galleryImages[i].src}
-                    alt=""
-                    sizes="(min-width: 640px) 380px, 78vw"
-                    className="h-full w-full object-cover"
-                  />
-                </button>
-              ) : (
-                <button key={i} type="button" onClick={() => setLightbox(i)} className={`${tile} relative`} aria-label={`Play ${videoTitle(i)}`}>
-                  <img
-                    src={`https://i.ytimg.com/vi/${allVideoIds[i]}/mqdefault.jpg`}
-                    alt=""
-                    width="320"
-                    height="180"
-                    loading="lazy"
-                    decoding="async"
-                    className="h-full w-full object-cover"
-                  />
-                  <span className="absolute inset-0 flex items-center justify-center" aria-hidden="true">
-                    <span className="flex h-10 w-14 items-center justify-center rounded-xl bg-red-600/90">
-                      <svg viewBox="0 0 24 24" className="h-6 w-6 text-white" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
-                    </span>
-                  </span>
-                </button>
-              )))}
-            </li>
-          ))}
-        </ul>
-
-        <div className="mt-4 hidden justify-end gap-4 sm:flex">
-          <button type="button" onClick={() => scroll('left')} className="rounded-lg bg-gray-800 p-2 text-purple-300 shadow-md transition-all hover:bg-purple-700 hover:text-white" aria-label={`Scroll ${mode} left`}>
-            <ChevronLeft size={22} aria-hidden="true" />
-          </button>
-          <button type="button" onClick={() => scroll('right')} className="rounded-lg bg-gray-800 p-2 text-purple-300 shadow-md transition-all hover:bg-purple-700 hover:text-white" aria-label={`Scroll ${mode} right`}>
-            <ChevronRight size={22} aria-hidden="true" />
-          </button>
-        </div>
-      </div>
-
-      {lightbox !== null && <Lightbox mode={mode} index={lightbox} onClose={close} onPrev={prev} onNext={next} />}
     </section>
   );
 }

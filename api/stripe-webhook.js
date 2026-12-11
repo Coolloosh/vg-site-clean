@@ -1,29 +1,9 @@
 import crypto from 'crypto';
 import Stripe from 'stripe';
 
-let stripeClient;
-function getStripe() {
-  if (!stripeClient) {
-    stripeClient = new Stripe(process.env.STRIPE_SECRET_KEY, {
-      apiVersion: '2023-08-16',
-    });
-  }
-  return stripeClient;
-}
-
-// Best-effort, per-instance memory of sessions already handled. The Sheet
-// lookup below is the durable check; this only short-circuits warm retries.
-const processedSessions = new Set();
-const MAX_REMEMBERED_SESSIONS = 500;
-
-function rememberSession(sessionId) {
-  processedSessions.add(sessionId);
-  if (processedSessions.size > MAX_REMEMBERED_SESSIONS) {
-    processedSessions.delete(processedSessions.values().next().value);
-  }
-}
-
-const EXTERNAL_TIMEOUT_MS = 8000;
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
+  apiVersion: '2023-08-16',
+});
 
 const SHEETS_SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
@@ -186,7 +166,7 @@ function escapeHtml(value) {
     .replaceAll("'", '&#039;');
 }
 
-async function sendOrderEmail(order, { sheetWarning = '' } = {}) {
+async function sendOrderEmail(order) {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.ORDER_EMAIL_FROM;
 
@@ -197,14 +177,8 @@ async function sendOrderEmail(order, { sheetWarning = '' } = {}) {
 
   const to = process.env.ORDER_NOTIFY_EMAIL || DEFAULT_NOTIFY_EMAIL;
 
-  const text = sheetWarning ? `${sheetWarning}\n\n${orderText(order)}` : orderText(order);
-  const html = sheetWarning
-    ? `<p style="color:#b00020;font-weight:bold;">${escapeHtml(sheetWarning)}</p>${orderHtml(order)}`
-    : orderHtml(order);
-
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
-    signal: AbortSignal.timeout(EXTERNAL_TIMEOUT_MS),
     headers: {
       Authorization: `Bearer ${apiKey}`,
       'Content-Type': 'application/json',
@@ -213,8 +187,8 @@ async function sendOrderEmail(order, { sheetWarning = '' } = {}) {
       from,
       to,
       subject: `New merch order: ${order.total} from ${order.customerName || 'customer'}`,
-      text,
-      html,
+      text: orderText(order),
+      html: orderHtml(order),
     }),
   });
 
@@ -222,7 +196,6 @@ async function sendOrderEmail(order, { sheetWarning = '' } = {}) {
     const body = await response.text();
     throw new Error(`Resend email failed: ${response.status} ${body}`);
   }
-  return true;
 }
 
 function base64Url(input) {
@@ -251,7 +224,6 @@ async function getGoogleAccessToken() {
 
   const response = await fetch(GOOGLE_TOKEN_URL, {
     method: 'POST',
-    signal: AbortSignal.timeout(EXTERNAL_TIMEOUT_MS),
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
       grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
@@ -268,38 +240,10 @@ async function getGoogleAccessToken() {
   return data.access_token;
 }
 
-function getOrdersRange() {
-  return process.env.GOOGLE_SHEETS_ORDERS_RANGE || DEFAULT_SHEETS_RANGE;
-}
-
-// Column B of the Orders range holds the Stripe session id (see the append below).
-function sessionIdColumnRange(range) {
-  const bang = range.lastIndexOf('!');
-  return bang === -1 ? 'B:B' : `${range.slice(0, bang)}!B:B`;
-}
-
-async function sheetHasSession(sessionId, accessToken) {
+async function appendOrderToSheet(order) {
   const spreadsheetId = requireEnv('GOOGLE_SHEETS_SPREADSHEET_ID');
-  const range = sessionIdColumnRange(getOrdersRange());
-  const url = new URL(`https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodeURIComponent(range)}`);
-  url.searchParams.set('majorDimension', 'COLUMNS');
-
-  const response = await fetch(url, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-    signal: AbortSignal.timeout(EXTERNAL_TIMEOUT_MS),
-  });
-  if (!response.ok) {
-    const body = await response.text();
-    throw new Error(`Google Sheets lookup failed: ${response.status} ${body}`);
-  }
-  const data = await response.json();
-  const column = data.values?.[0] || [];
-  return column.some((cell) => String(cell).trim() === sessionId);
-}
-
-async function appendOrderToSheet(order, accessToken) {
-  const spreadsheetId = requireEnv('GOOGLE_SHEETS_SPREADSHEET_ID');
-  const range = getOrdersRange();
+  const range = process.env.GOOGLE_SHEETS_ORDERS_RANGE || DEFAULT_SHEETS_RANGE;
+  const accessToken = await getGoogleAccessToken();
   const url = new URL(`https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodeURIComponent(range)}:append`);
   url.searchParams.set('valueInputOption', 'USER_ENTERED');
   url.searchParams.set('insertDataOption', 'INSERT_ROWS');
@@ -311,7 +255,6 @@ async function appendOrderToSheet(order, accessToken) {
 
   const response = await fetch(url, {
     method: 'POST',
-    signal: AbortSignal.timeout(EXTERNAL_TIMEOUT_MS),
     headers: {
       Authorization: `Bearer ${accessToken}`,
       'Content-Type': 'application/json',
@@ -355,7 +298,7 @@ export default async function handler(req, res) {
   let event;
   try {
     const rawBody = await readRawBody(req);
-    event = getStripe().webhooks.constructEvent(
+    event = stripe.webhooks.constructEvent(
       rawBody,
       signature,
       requireEnv('STRIPE_WEBHOOK_SECRET')
@@ -369,77 +312,25 @@ export default async function handler(req, res) {
     return res.status(200).json({ received: true, ignored: event.type });
   }
 
-  const sessionId = event.data?.object?.id;
-  if (!sessionId) {
-    console.error('Webhook event has no checkout session id:', event.id);
-    return res.status(200).json({ received: true, ignored: 'no_session_id' });
-  }
-
-  if (processedSessions.has(sessionId)) {
-    console.log(`Order ${sessionId} already processed by this instance (event ${event.id}); skipping.`);
-    return res.status(200).json({ received: true, duplicate: true });
-  }
-
-  // Load the order from Stripe. Nothing has been written yet, so if Stripe's
-  // API is unavailable a 500 (and Stripe's automatic retry) is safe.
-  let order;
   try {
-    const session = await getStripe().checkout.sessions.retrieve(sessionId, {
+    const session = await stripe.checkout.sessions.retrieve(event.data.object.id, {
       expand: [],
     });
-    const lineItems = await getStripe().checkout.sessions.listLineItems(session.id, {
+    const lineItems = await stripe.checkout.sessions.listLineItems(session.id, {
       limit: 100,
       expand: ['data.price.product'],
     });
-    order = buildOrderSummary(session, lineItems);
-  } catch (error) {
-    console.error(`ORDER LOAD FAILED for ${sessionId} (event ${event.id}); Stripe will retry:`, error?.message || error);
-    return res.status(500).json({ error: 'Order lookup failed' });
-  }
+    const order = buildOrderSummary(session, lineItems);
 
-  // From here on, always answer 200: side effects have started and a Stripe
-  // retry would duplicate them. Failures are logged loudly instead.
-  let sheetStatus;
-  let sheetError = null;
-  try {
-    const accessToken = await getGoogleAccessToken();
-    let alreadyRecorded = false;
-    try {
-      alreadyRecorded = await sheetHasSession(order.sessionId, accessToken);
-    } catch (lookupError) {
-      // Can't tell; prefer a possible duplicate row over a missing order.
-      console.error(`Sheet duplicate check failed for ${order.sessionId}:`, lookupError?.message || lookupError);
-    }
-    if (alreadyRecorded) {
-      rememberSession(order.sessionId);
-      console.log(`Order ${order.sessionId} already in the Orders sheet (event ${event.id}); skipping sheet + email.`);
-      return res.status(200).json({ received: true, duplicate: true });
-    }
-    await appendOrderToSheet(order, accessToken);
-    sheetStatus = 'ok';
-  } catch (error) {
-    sheetStatus = 'failed';
-    sheetError = error;
-    console.error(`ORDER SHEET APPEND FAILED for ${order.sessionId} — add this order to the sheet manually:`, error?.message || error);
-  }
+    await appendOrderToSheet(order);
+    await sendOrderEmail(order);
 
-  let emailStatus = 'ok';
-  try {
-    const sent = await sendOrderEmail(order, {
-      sheetWarning: sheetStatus === 'failed'
-        ? 'WARNING: this order could NOT be written to the Orders sheet. Please add it manually.'
-        : '',
+    return res.status(200).json({ received: true });
+  } catch (error) {
+    console.error('Order notification failed:', error);
+    return res.status(500).json({
+      error: 'Order notification failed',
+      detail: error.message,
     });
-    if (!sent) emailStatus = 'skipped';
-  } catch (error) {
-    emailStatus = 'failed';
-    console.error(`ORDER EMAIL FAILED for ${order.sessionId}:`, error?.message || error);
   }
-
-  if (sheetStatus === 'failed' && emailStatus !== 'ok') {
-    console.error(`ORDER NOT RECORDED ANYWHERE: ${order.sessionId} (${order.total}). Check the Stripe dashboard.`, sheetError?.message || '');
-  }
-
-  rememberSession(order.sessionId);
-  return res.status(200).json({ received: true, sheet: sheetStatus, email: emailStatus });
 }

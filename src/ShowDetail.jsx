@@ -1,73 +1,111 @@
-// /shows/:slug — every show (Google Calendar or the legacy archive), resolved by slug or alias
-// (e.g. /shows/Swim-House-5-10 → swim, /shows/deer-park-3-7 → dp-3-7). Replaces the 21 per-show components.
+
+import { upcomingShows } from './Showsdata.js';
 import React from 'react';
 import { useParams, Link } from 'react-router-dom';
-import usePageMeta from './hooks/usePageMeta';
-import useShows, { formatShowDate, formatShowPlace } from './data/useShows.js';
-import ShowDetailPage from './components/ShowDetailPage.jsx';
-import { showPoster, showHero, showVideos, legacyPhotoCount, BTN_PRIMARY, BTN_SECONDARY } from './components/showMedia.js';
-
-function describe(show, isUpcoming) {
-  const date = formatShowDate(show, { weekday: false, month: 'long', year: true });
-  const place = formatShowPlace(show);
-  const where = [show.venue || show.title, place].filter(Boolean).join(', ');
-  const extras = [];
-  if (show.setlist?.length) extras.push('the setlist');
-  if (legacyPhotoCount(show) || show.album) extras.push('photos');
-  if (showVideos(show).length) extras.push('videos');
-  const head = isUpcoming
-    ? `Vanylla Godzylla live at ${where}${date ? ` on ${date}` : ''}.`
-    : `Vanylla Godzylla played ${where}${date ? ` on ${date}` : ''}.`;
-  if (isUpcoming) return `${head} ${show.ticketUrl ? 'Get tickets and show details.' : 'Show details and ticket info.'}`;
-  return extras.length ? `${head} See ${extras.join(', ').replace(/, ([^,]*)$/, ' and $1')}.` : head;
-}
+import PageHero from './PageHero';
 
 export default function ShowDetail() {
-  const { slug } = useParams();
-  const { bySlug, upcoming, loading } = useShows();
-  const show = bySlug(slug);
-  const isUpcoming = Boolean(show && upcoming.includes(show));
-
-  const shortDate = show ? formatShowDate(show, { weekday: false, month: 'short', year: true }) : '';
-  usePageMeta(show
-    ? {
-      title: [show.title || show.venue, shortDate].filter(Boolean).join(', '),
-      description: describe(show, isUpcoming),
-      image: showPoster(show) || showHero(show),
-      canonicalPath: `/shows/${encodeURIComponent(show.slug)}`,
+    const { slug } = useParams();
+    const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+    const show = upcomingShows.find(s => s.slug === slug);
+  
+    if (!show) {
+      return <div className="text-white p-10 text-center">Show not found.</div>;
     }
-    : {
-      title: loading ? 'Show' : 'Show not found',
-      description: 'This show page could not be found. See upcoming and past Vanylla Godzylla shows.',
-      noindex: !loading,
-    });
-
-  if (!show && loading) {
+  
     return (
-      <section className="min-h-[70vh] flex items-center justify-center bg-black px-6 pt-32 text-center" role="status">
-        <p className="text-xl text-purple-200">Checking the calendar…</p>
-      </section>
-    );
-  }
-
-  if (!show) {
-    return (
-      <section className="min-h-[80vh] flex flex-col items-center justify-center bg-black px-6 pt-40 pb-24 text-center text-white">
-        <p className="text-sm uppercase tracking-[0.3em] text-purple-300 mb-4">Show not found</p>
-        <h1 className="text-4xl md:text-5xl font-extrabold text-green-400 mb-6 drop-shadow-[0_0_25px_rgba(168,85,247,0.45)]">
-          We can&rsquo;t find that show.
-        </h1>
-        <p className="max-w-xl text-lg text-gray-200 mb-10">
-          The link may be old or the date may have moved. Check what&rsquo;s coming up, or dig through the archive.
-        </p>
-        <div className="flex flex-wrap justify-center gap-4">
-          <Link to="/shows" className={BTN_PRIMARY}>Upcoming shows</Link>
-          <Link to="/past-shows" className={BTN_SECONDARY}>Past shows</Link>
+      <main className="min-h-screen bg-black text-white font-sans pt-0">
+        <PageHero
+          image={`/showposters/${show.poster}`}
+          title={show.location}
+          subtitle={<span className="text-green-400 text-xl">{show.date} – {show.city}</span>}
+          gradientClass="bg-gradient-to-b from-black via-black/30 to-black"
+          titleColor="purple"
+          titleFont="font-sans font-extrabold tracking-normal"
+          imageClass="object-center brightness-50 scale-105 transition duration-[2000ms]"
+        />
+  
+        <div className="max-w-6xl mx-auto py-16 px-6 grid grid-cols-1 lg:grid-cols-2 gap-12 items-start">
+          {/* Event Info */}
+          <div className="text-lg leading-relaxed">
+            <h2 className="text-4xl font-extrabold text-purple-300 mb-6 tracking-wide">Event Info</h2>
+            <p className="text-2xl text-white mb-4">
+              <span className="font-bold text-green-400">Date:</span> {show.date}
+            </p>
+            <p className="text-2xl text-white mb-4">
+              <span className="font-bold text-green-400">Location:</span> {show.location}, {show.city}
+            </p>
+            <p className="text-xl text-purple-300 italic mb-8">
+              {show.notes}
+            </p>
+  
+            {show.soldOut ? (
+              <p className="text-red-500 font-bold text-xl mb-8">SOLD OUT</p>
+            ) : show.ticketLink ? (
+              <a
+  href={show.ticketLink}
+  target="_blank"
+  rel="noopener noreferrer"
+  className={`inline-block bg-green-500 text-black font-bold px-8 py-4 rounded-full shadow-md mb-8 text-lg transition ${
+    !isMobile ? 'hover:bg-green-400' : ''
+  }`}
+>
+  Get Tickets →
+</a>
+            ) : (!show.ticketLink && !show.soldOut) ? (
+              <p className="text-yellow-400 italic text-base mb-8">{show.ticketNote || 'Tickets Unavailable'}</p>
+            ) : null}
+  
+            
+          </div>
+  
+          {/* Poster */}
+          <div className="w-full max-h-[700px] overflow-hidden rounded-xl border border-purple-700 shadow-lg">
+            <img
+              src={`/showposters/${show.poster}`}
+              alt={`${show.location} poster`}
+              className="w-full h-auto object-contain"
+            />
+          </div>
+          <Link
+  to="/shows"
+  className={`text-purple-400 text-lg font-semibold transition ${
+    !isMobile ? 'hover:text-green-400 hover:underline' : 'block w-full text-center'
+  }`}
+>
+  Back to Upcoming Shows
+</Link>
+            
         </div>
-      </section>
+        <footer className="bg-black py-6 text-center text-sm text-gray-500">
+        <p>© 2025 Vanylla Godzylla. All rights reserved.</p>
+        <p>
+  Follow us: 
+  <a
+    href="https://instagram.com/vanylla.godzylla"
+    className="hover:text-pink-400 ml-1"
+  >
+    Instagram
+  </a> • 
+  <a
+    href="#"
+    className={`ml-1 transition ${
+      !isMobile ? 'hover:text-blue-400' : ''
+    }`}
+  >
+    Facebook
+  </a> • 
+  <a
+    href="https://www.youtube.com/@vanyllagodzylla1282"
+    className={`ml-1 transition ${
+      !isMobile ? 'hover:text-red-500' : ''
+    }`}
+  >
+    YouTube
+  </a>
+</p>
+      </footer>
+      </main>
     );
   }
-
-  // key: reset pagination/lightbox state when navigating between shows.
-  return <ShowDetailPage key={show.slug} show={show} isUpcoming={isUpcoming} />;
-}
+  

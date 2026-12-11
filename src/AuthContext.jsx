@@ -1,80 +1,34 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
-import { firebaseConfigured, getFirebaseAuth, getFirebaseFirestore } from './firebase';
-
-// Firebase (~160 KB gzip) is only downloaded when it can matter:
-//  (a) on an account route, or
-//  (b) when this browser has signed in before (SESSION_FLAG, set on sign-in, cleared on sign-out).
-// Anonymous visitors on every other page never load it.
-const SESSION_FLAG = 'vg_session';
-const ACCOUNT_ROUTES = ['/login', '/account'];
-
-const isAccountRoute = (pathname) =>
-  ACCOUNT_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));
-
-function readSessionFlag() {
-  try {
-    return window.localStorage.getItem(SESSION_FLAG) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function writeSessionFlag(signedIn) {
-  try {
-    if (signedIn) window.localStorage.setItem(SESSION_FLAG, '1');
-    else window.localStorage.removeItem(SESSION_FLAG);
-  } catch {
-    /* storage unavailable (private mode): Firebase then only loads on /login */
-  }
-}
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signOut,
+  updateProfile,
+} from 'firebase/auth';
+import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { auth, db, firebaseConfigured } from './firebase';
 
 const AuthContext = createContext(null);
 
-// eslint-disable-next-line react-refresh/only-export-components
 export const useAuth = () => useContext(AuthContext);
 
-/** Must be rendered inside the Router (it reads the current path). */
 export function AuthProvider({ children }) {
-  const { pathname } = useLocation();
-  const shouldStart = firebaseConfigured && (isAccountRoute(pathname) || readSessionFlag());
-
   const [currentUser, setCurrentUser] = useState(null);
-  const [authLoading, setAuthLoading] = useState(shouldStart);
-  const startedRef = useRef(null); // Promise<fb|null> once Firebase has been requested
-  const unsubscribeRef = useRef(null);
-
-  const ensureFirebase = useCallback(() => {
-    if (!startedRef.current) {
-      setAuthLoading(true);
-      startedRef.current = getFirebaseAuth()
-        .then((fb) => {
-          if (!fb) {
-            setAuthLoading(false);
-            return null;
-          }
-          unsubscribeRef.current = fb.authApi.onAuthStateChanged(fb.auth, (user) => {
-            setCurrentUser(user);
-            setAuthLoading(false);
-            writeSessionFlag(Boolean(user));
-          });
-          return fb;
-        })
-        .catch((err) => {
-          console.error('Could not load sign-in:', err);
-          startedRef.current = null;
-          setAuthLoading(false);
-          throw err;
-        });
-    }
-    return startedRef.current;
-  }, []);
+  const [authLoading, setAuthLoading] = useState(firebaseConfigured);
 
   useEffect(() => {
-    if (shouldStart) ensureFirebase().catch(() => {});
-  }, [shouldStart, ensureFirebase]);
+    if (!auth) {
+      setAuthLoading(false);
+      return undefined;
+    }
 
-  useEffect(() => () => unsubscribeRef.current?.(), []);
+    return onAuthStateChanged(auth, (user) => {
+      setCurrentUser(user);
+      setAuthLoading(false);
+    });
+  }, []);
 
   const value = useMemo(
     () => ({
@@ -82,14 +36,9 @@ export function AuthProvider({ children }) {
       authLoading,
       firebaseConfigured,
       async createAccount({ email, password, profile }) {
-        const fb = await ensureFirebase();
-        const store = await getFirebaseFirestore();
-        if (!fb || !store) throw new Error('Firebase is not configured yet.');
-        const { authApi, auth } = fb;
-        const { db, firestoreApi } = store;
+        if (!auth || !db) throw new Error('Firebase is not configured yet.');
 
-        const credential = await authApi.createUserWithEmailAndPassword(auth, email, password);
-        writeSessionFlag(true);
+        const credential = await createUserWithEmailAndPassword(auth, email, password);
         const firstName = profile.firstName.trim();
         const lastName = profile.lastName.trim();
         const displayName = [firstName, lastName].filter(Boolean).join(' ');
@@ -105,42 +54,33 @@ export function AuthProvider({ children }) {
           state: profile.state.trim(),
           postalCode: profile.postalCode.trim(),
           promoOptIn: profile.promoOptIn,
-          createdAt: firestoreApi.serverTimestamp(),
-          updatedAt: firestoreApi.serverTimestamp(),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
         };
 
         if (displayName) {
-          await authApi.updateProfile(credential.user, { displayName });
+          await updateProfile(credential.user, { displayName });
           setCurrentUser(credential.user);
         }
 
-        await firestoreApi.setDoc(firestoreApi.doc(db, 'users', credential.user.uid), cleanProfile);
+        await setDoc(doc(db, 'users', credential.user.uid), cleanProfile);
         return credential.user;
       },
       async login(email, password) {
-        const fb = await ensureFirebase();
-        if (!fb) throw new Error('Firebase is not configured yet.');
-        const credential = await fb.authApi.signInWithEmailAndPassword(fb.auth, email, password);
-        writeSessionFlag(true);
+        if (!auth) throw new Error('Firebase is not configured yet.');
+        const credential = await signInWithEmailAndPassword(auth, email, password);
         return credential.user;
       },
       async logout() {
-        writeSessionFlag(false);
-        if (!startedRef.current) {
-          setCurrentUser(null);
-          return;
-        }
-        const fb = await startedRef.current.catch(() => null);
-        if (fb) await fb.authApi.signOut(fb.auth);
-        setCurrentUser(null);
+        if (!auth) return;
+        await signOut(auth);
       },
       async resetPassword(email) {
-        const fb = await ensureFirebase();
-        if (!fb) throw new Error('Firebase is not configured yet.');
-        await fb.authApi.sendPasswordResetEmail(fb.auth, email);
+        if (!auth) throw new Error('Firebase is not configured yet.');
+        await sendPasswordResetEmail(auth, email);
       },
     }),
-    [authLoading, currentUser, ensureFirebase]
+    [authLoading, currentUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
