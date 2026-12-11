@@ -1,123 +1,110 @@
-// Updated UpcomingShows.jsx with swipe on mobile and desktop chevrons
-import React, { useState, useRef, useEffect } from 'react';
+// Home "Shows" strip: next upcoming shows from useShows() (Google Calendar + legacy archive).
+import React from 'react';
 import { Link } from 'react-router-dom';
+import ResponsiveImage from './media/ResponsiveImage';
+import useShows, { formatShowDate, formatShowPlace, formatShowTime } from './data/useShows';
 
-import { upcomingShows } from './Showsdata.js';
+const MAX_SHOWS = 6;
+
+/** Calendar posters may be bare filenames → prefix "/" (served from public/). */
+function posterSrc(show) {
+  const p = show.posterUrl || show.poster || show.hero || null;
+  if (!p) return null;
+  if (/^(https?:)?\/\//i.test(p) || p.startsWith('/')) return p;
+  return `/${p}`;
+}
+
+function ShowCard({ show }) {
+  const poster = posterSrc(show);
+  const date = formatShowDate(show);
+  const time = formatShowTime(show);
+  const place = formatShowPlace(show);
+  const venue = show.venue || show.title;
+  return (
+    <li className="snap-start shrink-0 w-[82%] sm:w-auto">
+      <article className="group relative flex h-[26rem] flex-col justify-end overflow-hidden rounded-2xl border border-purple-800 bg-gray-900/70 shadow-[0_0_30px_rgba(128,0,128,0.3)] transition duration-300 md:hover:scale-[1.03] md:hover:shadow-purple-600">
+        {poster && (
+          <ResponsiveImage
+            src={poster}
+            alt=""
+            sizes="(min-width: 1024px) 24rem, (min-width: 640px) 45vw, 82vw"
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+        )}
+        <div className="relative m-4 rounded-xl bg-gradient-to-t from-black via-black/85 to-black/60 p-4">
+          <p className="mb-1 text-sm font-bold uppercase tracking-widest text-green-400">
+            {date}{time && ` · ${time}`}
+          </p>
+          <h3 className="text-xl font-extrabold leading-snug tracking-wide text-white">
+            <Link to={`/shows/${show.slug}`} className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-4 focus-visible:after:ring-green-400 focus-visible:after:rounded-2xl">
+              {venue}
+            </Link>
+          </h3>
+          {place && <p className="text-purple-100">{place}</p>}
+          {show.notes && <p className="mt-2 text-xs italic text-gray-300 line-clamp-2">{show.notes}</p>}
+          {show.soldOut ? (
+            <span className="mt-3 inline-block text-sm font-semibold text-red-400">SOLD OUT</span>
+          ) : show.ticketUrl ? (
+            <a
+              href={show.ticketUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="relative z-10 mt-3 inline-block text-sm font-semibold text-green-400 underline hover:text-green-300"
+            >
+              Get tickets<span className="sr-only"> for {venue} (opens in a new tab)</span> →
+            </a>
+          ) : (
+            <p className="mt-2 text-sm italic text-yellow-300">
+              {show.ticketNote || (show.free ? 'Free show' : 'Tickets at the door')}
+            </p>
+          )}
+        </div>
+      </article>
+    </li>
+  );
+}
 
 export default function UpcomingShows() {
-  const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
-  const [lightbox, setLightbox] = useState(null);
-  const [startIndex, setStartIndex] = useState(0);
-  const touchStartX = useRef(null);
-  const containerRef = useRef(null);
-
-  const handleClick = (e, index) => {
-    if (!e.target.closest('a')) setLightbox(index);
-  };
-
-  const closeLightbox = () => setLightbox(null);
-  const prevLightbox = () => setLightbox((prev) => (prev === 0 ? upcomingShows.length - 1 : prev - 1));
-  const nextLightbox = () => setLightbox((prev) => (prev === upcomingShows.length - 1 ? 0 : prev + 1));
-
-  const handleTouchStart = (e) => {
-    touchStartX.current = e.touches[0].clientX;
-  };
-
-  const handleTouchEnd = (e) => {
-    if (!touchStartX.current) return;
-    const diff = touchStartX.current - e.changedTouches[0].clientX;
-    if (diff > 50) nextSlide3();
-    else if (diff < -50) prevSlide3();
-    touchStartX.current = null;
-  };
-
-  const nextSlide = () => setStartIndex((prev) => (prev + 1) % upcomingShows.length);
-  const prevSlide = () => setStartIndex((prev) => (prev - 1 + upcomingShows.length) % upcomingShows.length);
-
-
-  const nextSlide3 = () => setStartIndex((prev) => (prev + 3) % upcomingShows.length);
-  const prevSlide3 = () => setStartIndex((prev) => (prev - 3 + upcomingShows.length) % upcomingShows.length);
-
-  const visibleShows = [
-    upcomingShows[startIndex],
-    upcomingShows[(startIndex + 1) % upcomingShows.length],
-    upcomingShows[(startIndex + 2) % upcomingShows.length]
-  ];
-
-  const dotCount = Math.ceil(upcomingShows.length / 3);
-  const currentDot = Math.floor(startIndex / 3);
+  const { upcoming, loading } = useShows();
+  const shows = upcoming.slice(0, MAX_SHOWS);
 
   return (
-    <section id="shows" className="bg-black py-20 px-6 max-w-7xl mx-auto text-white">
-      <div className="flex justify-between items-end mb-10">
-        <h2 className="text-4xl font-extrabold text-purple-400 tracking-wide uppercase">Shows</h2>
-        <Link to="/shows" className="text-green-400 text-sm font-semibold tracking-wide transition ml-4 hover:underline">
-          More Dates →
+    <section id="shows" aria-labelledby="home-shows-heading" className="mx-auto max-w-7xl border-t border-purple-800/40 bg-black px-6 py-20 text-white">
+      <div className="mb-10 flex items-end justify-between">
+        <h2 id="home-shows-heading" className="text-4xl font-extrabold uppercase tracking-wide text-purple-400">Shows</h2>
+        <Link to={shows.length ? '/shows' : '/past-shows'} className="ml-4 text-sm font-semibold tracking-wide text-green-400 hover:underline">
+          {shows.length ? 'All dates →' : 'Where we’ve been →'}
         </Link>
       </div>
 
-      <div ref={containerRef} className="relative" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
-        <button onClick={prevSlide} className="hidden sm:block absolute -left-8 top-1/2 transform -translate-y-1/2 z-10 text-white text-4xl hover:text-green-400 transition">
-          ‹
-        </button>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-          {visibleShows.map((show, index) => (
-           <div
-           key={index}
-           className={`relative bg-gray-900/70 border border-purple-800 rounded-2xl shadow-[0_0_30px_rgba(128,0,128,0.3)] transition duration-300 overflow-hidden h-[30rem] flex flex-col justify-end p-6 cursor-pointer backdrop-blur-md transform ${
-             !isMobile ? 'hover:shadow-purple-600 hover:scale-[1.03]' : ''
-           }`}
-           style={{
-             backgroundImage: `url(/showposters/${show.thumbnail || show.poster})`,
-             backgroundSize: 'cover',
-             backgroundPosition: 'center'
-           }}
-         >
-              <Link to={`/shows/${show.slug}`} onClick={(e) => e.stopPropagation()} className="absolute inset-0 z-20" />
-              <div className="bg-gradient-to-t from-black via-black/80 to-black/60 p-4 rounded-xl">
-                <h3 className="text-green-400 text-sm font-bold uppercase tracking-widest mb-1">{show.date}</h3>
-                <p className="text-white text-xl font-extrabold leading-snug tracking-wide">{show.location}, <br />{show.city}</p>
-                <p className="mt-2 text-xs text-gray-300 italic">{show.notes}</p>
-                {show.ticketLink && !show.soldOut && (
-                  <a
-                    href={show.ticketLink}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-3 inline-block text-sm font-semibold text-green-400 hover:text-green-300 underline"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    Get Tickets →
-                  </a>
-                )}
-                {show.soldOut && (
-                  <span className="mt-3 inline-block text-sm font-semibold text-red-500">SOLD OUT</span>
-                )}
-                {!show.ticketLink && !show.soldOut && (
-                  <p className="text-yellow-400 text-sm italic mt-2">
-                    {show.ticketNote || 'Tickets Unavailable'}
-                  </p>
-                )}
-              </div>
-            </div>
-          ))}
+      {shows.length > 0 ? (
+        <ul className="-mx-6 flex snap-x snap-mandatory gap-6 overflow-x-auto px-6 pb-4 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3 scrollbar-hide">
+          {shows.map((show) => <ShowCard key={show.slug} show={show} />)}
+        </ul>
+      ) : loading ? (
+        <p className="rounded-2xl border border-purple-800 bg-gray-950 p-8 text-center text-purple-200" role="status">
+          Checking the calendar…
+        </p>
+      ) : (
+        <div className="rounded-2xl border border-purple-800 bg-gradient-to-br from-gray-950 via-black to-gray-950 p-8 text-center shadow-[0_0_30px_rgba(128,0,128,0.25)]">
+          <p className="mb-2 text-2xl font-extrabold text-green-400">No shows on the calendar right now.</p>
+          <p className="mb-6 text-purple-100">The beast is resting. Get notified the minute a date drops.</p>
+          <div className="flex flex-wrap justify-center gap-3">
+            <Link
+              to="/fanclub"
+              className="inline-block rounded-full bg-green-500 px-6 py-3 font-bold text-black transition hover:bg-green-400"
+            >
+              Get notified
+            </Link>
+            <Link
+              to="/booking"
+              className="inline-block rounded-full border-2 border-purple-400 px-6 py-[10px] font-bold text-purple-100 transition hover:border-green-400 hover:text-green-300"
+            >
+              Book us
+            </Link>
+          </div>
         </div>
-
-        <button onClick={nextSlide} className="hidden sm:block absolute -right-8 top-1/2 transform -translate-y-1/2 z-10 text-white text-4xl hover:text-green-400 transition">
-          ›
-        </button>
-
-        <div className="flex justify-center gap-2 mt-8">
-          {Array.from({ length: dotCount }).map((_, idx) => (
-            <button
-              key={idx}
-              className={`w-3 h-3 ${currentDot === idx ? 'bg-green-400 shadow shadow-green-500/30' : 'bg-purple-800/70'} rounded transition-all`}
-              onClick={() => setStartIndex(idx * 3)}
-            ></button>
-          ))}
-        </div>
-      </div>
-
+      )}
     </section>
   );
 }

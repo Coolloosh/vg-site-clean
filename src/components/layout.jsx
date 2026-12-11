@@ -8,6 +8,7 @@ import { merchItems, MAX_LINE_QUANTITY, SHIPPING_FLAT_CENTS } from '../merchData
 import { useAuth } from '../AuthContext';
 import ErrorBoundary from './ErrorBoundary';
 import Footer from './Footer';
+import RadioPlayer from './RadioPlayer';
 import SocialLinks from './SocialLinks';
 import { COVERS_URL } from '../config/social';
 import { applyPageMetaDefaults } from '../hooks/usePageMeta';
@@ -601,9 +602,10 @@ export default function Layout() {
       <Footer />
 
       {/*
-        V.G. RADIO MOUNT POINT (Wave 2): render the persistent player here, e.g. <RadioPlayer />.
+        V.G. RADIO MOUNT POINT: the persistent player (src/components/RadioPlayer.jsx).
         It lives in Layout, outside <main> and the route <Outlet/>, so playback survives navigation.
       */}
+      <RadioPlayer />
     </div>
   );
 }
