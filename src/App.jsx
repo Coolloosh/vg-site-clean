@@ -35,32 +35,6 @@ const Privacy = lazy(() => import('./pages/Privacy.jsx'));
 const ShippingReturns = lazy(() => import('./pages/ShippingReturns.jsx'));
 const NotFound = lazy(() => import('./components/NotFound.jsx'));
 
-// Legacy per-show pages. Wave 2 replaces these with the generic /shows/:slug route; until then
-// the explicit routes below keep every existing URL working (static segments win over :slug).
-const LEGACY_SHOWS = [
-  ['deer-park-11-29', lazy(() => import('./shows/deer-park-11-29.jsx'))],
-  ['dp-3-7', lazy(() => import('./shows/dp-3-7.jsx'))],
-  ['dp-5-2', lazy(() => import('./shows/dp-5-2.jsx'))],
-  ['UDANCEBOTB', lazy(() => import('./shows/UDANCEBOTB.jsx'))],
-  ['conch-4-26', lazy(() => import('./shows/conch-4-26.jsx'))],
-  ['smyrna', lazy(() => import('./shows/smyrna.jsx'))],
-  ['conch-6-20', lazy(() => import('./shows/conch-6-20.jsx'))],
-  ['punkflea', lazy(() => import('./shows/punkflea.jsx'))],
-  ['cats', lazy(() => import('./shows/cats.jsx'))],
-  ['trapt', lazy(() => import('./shows/trapt.jsx'))],
-  ['dpbotb', lazy(() => import('./shows/dpbotb.jsx'))],
-  ['botb3', lazy(() => import('./shows/botb3.jsx'))],
-  ['udress', lazy(() => import('./shows/udress.jsx'))],
-  ['union', lazy(() => import('./shows/union.jsx'))],
-  ['swim', lazy(() => import('./shows/swim.jsx'))],
-  ['rooney-7-12', lazy(() => import('./shows/rooney-7-12.jsx'))],
-  ['splitz', lazy(() => import('./shows/splitz.jsx'))],
-  ['conch-8-8', lazy(() => import('./shows/conch-8-8.jsx'))],
-  ['station-7-16', lazy(() => import('./shows/station-7-16.jsx'))],
-  ['rons-8-23', lazy(() => import('./shows/rons-8-23.jsx'))],
-  ['bayard-7-25', lazy(() => import('./shows/bayard-7-25.jsx'))],
-];
-
 export default function App() {
   return (
     <CartProvider>
@@ -80,10 +54,8 @@ export default function App() {
                 <Route path="/merch" element={<MerchCatalog />} />
                 <Route path="/merch/:itemId" element={<MerchItem />} />
                 <Route path="/shows" element={<UpcomingShowsPage />} />
+                {/* Every show (calendar + legacy archive, incl. old URLs/aliases) renders here. */}
                 <Route path="/shows/:slug" element={<ShowDetail />} />
-                {LEGACY_SHOWS.map(([slug, ShowPage]) => (
-                  <Route key={slug} path={`/shows/${slug}`} element={<ShowPage />} />
-                ))}
                 <Route path="/past-shows" element={<PastShowsPage />} />
                 <Route path="/gallery/photos" element={<PhotoGallery />} />
                 <Route path="/gallery/videos" element={<VideoGallery />} />

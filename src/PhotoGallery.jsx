@@ -1,81 +1,93 @@
-import React from 'react';
+// /gallery/photos — album index. Published albums (media manifests, useAlbumIndex) first, then
+// legacy show galleries (public/<FOLDER>PHOTOS) that aren't published yet. Shows without photos are hidden.
+import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import PageHero from './PageHero';
-import { showData } from './videoData';
+import usePageMeta from './hooks/usePageMeta';
+import useShows, { formatShowDate, formatShowPlace } from './data/useShows.js';
+import { useAlbumIndex } from './media/useAlbum.js';
+import { ShowsHero, MediaCard, EmptyState } from './components/ShowMedia.jsx';
+import { showHero, legacyPhotoCount, BTN_PRIMARY } from './components/showMedia.js';
+
+const HERO = '/photos3.webp';
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+function buildPhotoCollections(albumIndex, shows) {
+  const albums = Array.isArray(albumIndex?.albums) ? albumIndex.albums.filter((a) => a && a.slug && a.count !== 0) : [];
+  const albumSlugs = new Set(albums.map((a) => a.slug));
+  const fromAlbums = albums.map((a) => ({
+    key: `album:${a.slug}`,
+    to: `/gallery/photos/${encodeURIComponent(a.slug)}`,
+    title: a.title || a.slug,
+    day: a.date ? String(a.date).slice(0, 10) : '',
+    date: a.date ? formatShowDate({ date: String(a.date).slice(0, 10), allDay: true }) : '',
+    meta: [a.count ? plural(a.count, 'photo') : null, a.credit ? `Photos: ${a.credit}` : null].filter(Boolean).join(' · '),
+    photo: a.cover && a.cover.src ? a.cover : null,
+    image: null,
+    alt: a.cover?.alt || `Vanylla Godzylla live — ${a.title || a.slug}`,
+  }));
+  const fromShows = (shows || [])
+    .filter((s) => legacyPhotoCount(s) > 0 && !albumSlugs.has(s.slug) && !(s.album && albumSlugs.has(s.album)))
+    .map((s) => ({
+      key: `show:${s.slug}`,
+      to: `/gallery/photos/${encodeURIComponent(s.slug)}`,
+      title: s.title,
+      day: String(s.date || '').slice(0, 10),
+      date: formatShowDate(s),
+      meta: [formatShowPlace(s), plural(legacyPhotoCount(s), 'photo')].filter(Boolean).join(' · '),
+      photo: null,
+      image: showHero(s),
+      alt: `Vanylla Godzylla live — ${s.title}`,
+    }));
+  return [...fromAlbums, ...fromShows].sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
+}
 
 export default function PhotoGallery() {
-  const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+  const { past } = useShows();
+  const { data: albumIndex, loading } = useAlbumIndex();
+  const collections = useMemo(() => buildPhotoCollections(albumIndex, past), [albumIndex, past]);
 
-  const photoCollections = Object.entries(showData)
-  .filter(([_, show]) => Array.isArray(show.photos) && show.photos.some(p => typeof p === 'string' && p.trim() !== ''))
-  .filter(([, show]) => show.date)
-  .map(([slug, show]) => ({
-    slug,
-    title: show.title || '',
-    date: show.date || '',
-    location: show.location || '',
-    thumbnail: show.heroImages?.[0] || show.poster || '/fallback.jpg'
-  }))
-  .sort((a, b) => new Date(b.date) - new Date(a.date));
-
+  usePageMeta({
+    title: 'Photos',
+    description: 'Live photo galleries from Vanylla Godzylla shows.',
+    image: HERO,
+    canonicalPath: '/gallery/photos',
+  });
 
   return (
-    <main className="min-h-screen bg-black text-white font-sans">
-      <PageHero
-        image="/photos3.webp"
+    <div className="bg-black text-white font-sans">
+      <ShowsHero
+        image={HERO}
+        alt="Vanylla Godzylla live on stage"
         title="Vanylla Photos"
-        subtitle={<span className="text-purple-400 text-2xl md:text-2xl italic tracking-wide drop-shadow-[0_0_25px_rgba(0,255,0,0.3)] animate-fade-in-slow opacity-90">how pretty...</span>}
-        gradientClass="bg-gradient-to-b from-transparent via-black/30 to-black"
-        imageClass="object-[65%_center] sm:object-center brightness-50 scale-85 transition duration-[2000ms]"
-        titleColor="purple"
-        titleFont="font-sans font-extrabold tracking-normal"
-      />
+        subtitle="how pretty..."
+        imageClassName="object-[65%_center] sm:object-center"
+      >
+        <Link to="/gallery/videos" className={BTN_PRIMARY}>Watch the videos</Link>
+      </ShowsHero>
 
-      <div className="min-h-screen bg-black text-white px-6 py-12 max-w-7xl mx-auto font-sans">
-        <h1 className="text-5xl font-extrabold text-purple-300 mb-14 text-center drop-shadow-[0_0_15px_rgba(192,132,252,0.3)]">
+      <section aria-labelledby="albums-heading" className="px-6 py-16 max-w-7xl mx-auto">
+        <h2
+          id="albums-heading"
+          className="text-4xl md:text-5xl font-extrabold text-purple-200 mb-14 text-center drop-shadow-[0_0_15px_rgba(192,132,252,0.3)]"
+        >
           Photo Gallery
-        </h1>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-10">
-          {photoCollections.map((collection) => (
-            <Link
-              key={collection.slug}
-              to={`/gallery/photos/${collection.slug}`}
-              className={`bg-gray-900 rounded-2xl border border-purple-700 shadow-xl overflow-hidden group transition ${
-                !isMobile ? 'hover:shadow-purple-600 hover:-translate-y-1' : ''
-              }`}
-            >
-                  <img
-                  src={collection.thumbnail}
-                  alt={`${collection.title} photo`}
-                  onError={(e) => {
-                    const fallback = showData[collection.slug]?.show.poster|| '/fallback.jpg';
-                    e.target.onerror = null; // Prevent infinite loop
-                    e.target.src = fallback;
-                  }}
-                  className={`w-full h-64 object-cover transition-transform duration-300 ${
-                    !isMobile ? 'group-hover:scale-105' : ''
-                  }`}
-                />
-              <div className="p-5">
-                <h3 className="text-green-400 text-xl font-bold mb-1">{collection.date}</h3>
-                <p className="text-white text-lg font-semibold">{collection.title}</p>
-                <p className="text-sm text-purple-300 mt-2 italic">{collection.location}</p>
-              </div>
-            </Link>
-          ))}
-        </div>
-      </div>
-
-      <footer className="bg-black py-6 text-center text-sm text-gray-500">
-        <p>© 2025 Vanylla Godzylla. All rights reserved.</p>
-        <p>
-          Follow us: 
-          <a href="https://instagram.com/vanylla.godzylla" className="hover:text-pink-400 ml-1">Instagram</a> • 
-          <a href="#" className={`ml-1 transition ${!isMobile ? 'hover:text-blue-400' : ''}`}>Facebook</a> • 
-          <a href="https://www.youtube.com/@vanyllagodzylla1282" className={`ml-1 transition ${!isMobile ? 'hover:text-red-500' : ''}`}>YouTube</a>
-        </p>
-      </footer>
-    </main>
+        </h2>
+        {collections.length > 0 ? (
+          <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-10">
+            {collections.map((c) => (
+              <li key={c.key}>
+                <MediaCard to={c.to} photo={c.photo} image={c.image} imageAlt={c.alt} eyebrow={c.date} title={c.title} meta={c.meta || null} />
+              </li>
+            ))}
+          </ul>
+        ) : loading ? (
+          <p className="text-center text-lg text-purple-200" role="status">Loading albums…</p>
+        ) : (
+          <EmptyState title="Photos coming soon">
+            <p>We&rsquo;re sorting through the shots. Check back soon.</p>
+          </EmptyState>
+        )}
+      </section>
+    </div>
   );
 }

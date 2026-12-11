@@ -1,162 +1,88 @@
-import React, { useState, useEffect, useRef } from 'react';
+// /gallery/photos/:slug — one album. :slug is a show slug/alias (legacy URLs) or a published album slug.
+// Paginated lazy thumbnails (24 at a time) + lightbox; captions/credits when the manifest has them.
+import React from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { showData } from './videoData';
-import PageHero from './PageHero';
+import usePageMeta from './hooks/usePageMeta';
+import useShows, { formatShowDate, formatShowPlace } from './data/useShows.js';
+import { ShowsHero, PhotoGrid, EmptyState } from './components/ShowMedia.jsx';
+import { showHero, showPath, useShowPhotos, BTN_PRIMARY, BTN_SECONDARY } from './components/showMedia.js';
 
 export default function PhotoGalleryDetail() {
   const { slug } = useParams();
-  const show = showData[slug];
-  const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+  const { bySlug, loading: showsLoading } = useShows();
+  const show = bySlug(slug);
+  // A show with a published album uses it; otherwise the URL slug may itself be an album slug.
+  const albumSlug = show?.album || (show ? null : String(slug || '').toLowerCase());
+  const { items, loading, album, source } = useShowPhotos(show, albumSlug);
 
-  const [visibleCount, setVisibleCount] = useState(6);
-  const [lightboxIndex, setLightboxIndex] = useState(null);
-  const touchStartX = useRef(null);
-  const loadRef = useRef(null);
+  const title = show?.title || album?.title || 'Photos';
+  const date = show
+    ? formatShowDate(show, { weekday: false, month: 'long', year: true })
+    : album?.date ? formatShowDate({ date: String(album.date).slice(0, 10), allDay: true }, { weekday: false, month: 'long', year: true }) : '';
+  const place = show ? formatShowPlace(show) : '';
+  const heroPhoto = show ? showHero(show) : '/photos3.webp';
+  const found = items.length > 0 || Boolean(show);
+  const pending = !found && (loading || showsLoading);
 
-  const photos = show?.photos?.map(p => ({ src: p, caption: '' })) || [];
-
-  const handleTouchStart = (e) => {
-    touchStartX.current = e.touches[0].clientX;
-  };
-
-  const handleTouchEnd = (e) => {
-    if (!touchStartX.current) return;
-    const diffX = touchStartX.current - e.changedTouches[0].clientX;
-    if (diffX > 50) nextLightbox();
-    else if (diffX < -50) prevLightbox();
-    touchStartX.current = null;
-  };
-
-  const nextLightbox = () => {
-    setLightboxIndex((i) => (i + 1) % photos.length);
-  };
-
-  const prevLightbox = () => {
-    setLightboxIndex((i) => (i - 1 + photos.length) % photos.length);
-  };
-
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setVisibleCount((prev) => Math.min(prev + 6, photos.length));
-        }
-      },
-      { threshold: 1.0 }
-    );
-
-    if (loadRef.current && visibleCount < photos.length) {
-      observer.observe(loadRef.current);
+  usePageMeta(found
+    ? {
+      title: `${title} photos`,
+      description: `Live photos of Vanylla Godzylla${title ? ` at ${title}` : ''}${date ? `, ${date}` : ''}.`,
+      image: show ? heroPhoto : undefined,
+      canonicalPath: `/gallery/photos/${encodeURIComponent(show?.slug || slug)}`,
     }
+    : { title: pending ? 'Photos' : 'Album not found', noindex: !pending });
 
-    return () => {
-      if (loadRef.current) observer.unobserve(loadRef.current);
-    };
-  }, [visibleCount, photos.length]);
-
-  if (!show) {
-    return <div className="text-white text-center py-20">Show not found.</div>;
+  if (pending) {
+    return (
+      <section className="min-h-[70vh] flex items-center justify-center bg-black px-6 pt-32 text-center" role="status">
+        <p className="text-xl text-purple-200">Loading photos…</p>
+      </section>
+    );
   }
 
+  if (!found) {
+    return (
+      <section className="min-h-[80vh] flex flex-col items-center justify-center bg-black px-6 pt-40 pb-24 text-center text-white">
+        <h1 className="text-4xl md:text-5xl font-extrabold text-green-400 mb-6">We can&rsquo;t find that album.</h1>
+        <p className="max-w-xl text-lg text-gray-200 mb-10">It may have moved. Browse every gallery instead.</p>
+        <div className="flex flex-wrap justify-center gap-4">
+          <Link to="/gallery/photos" className={BTN_PRIMARY}>All photo galleries</Link>
+          <Link to="/past-shows" className={BTN_SECONDARY}>Past shows</Link>
+        </div>
+      </section>
+    );
+  }
+
+  const credit = album?.credit || null;
+
   return (
-    <main className="min-h-screen bg-black text-white font-sans overflow-x-hidden">
-      <PageHero
-        image={show.heroImages?.[0] || '/photos3.webp'}
-        title={show.title}
-        subtitle={<span className="text-purple-300 text-xl tracking-wide italic">{show.date} – {show.location}</span>}
-      />
+    <div className="bg-black text-white font-sans overflow-x-hidden">
+      <ShowsHero
+        image={heroPhoto}
+        alt={`Vanylla Godzylla live — ${title}`}
+        eyebrow="Photo gallery"
+        title={title}
+        subtitle={[date, place].filter(Boolean).join(' · ')}
+      >
+        {show && <Link to={showPath(show)} className={BTN_PRIMARY}>Setlist &amp; videos</Link>}
+      </ShowsHero>
 
-      <section className="max-w-6xl mx-auto py-15 px-6">
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
-          {photos.slice(0, visibleCount).map((img, i) => (
-            <motion.div
-              key={i}
-              whileHover={isMobile ? {} : { scale: 1.03 }}
-              className="w-full h-64 overflow-hidden rounded-xl shadow-md cursor-pointer transition-transform"
-              onClick={() => setLightboxIndex(i)}
-            >
-              <img
-                src={img.src}
-                alt={`Gallery photo ${i + 1}`}
-                loading="lazy"
-                className="w-full h-full object-cover"
-              />
-            </motion.div>
-          ))}
-        </div>
-
-        <div ref={loadRef} className="h-12 mt-10 flex justify-center items-center text-purple-400 text-sm">
-          {visibleCount < photos.length ? 'Loading more photos...' : 'All photos loaded'}
-        </div>
-
-        <div className="text-center pb-10">
-          <Link
-            to="/gallery/photos"
-            className={`text-purple-400 px-6 font-bold text-lg transition ${!isMobile ? 'hover:underline hover:text-green-400' : ''}`}
-          >
-            Back to Gallery
-          </Link>
-        </div>
-
-        <footer className="bg-black py-6 text-center text-sm text-gray-500">
-          <p>© 2025 Vanylla Godzylla. All rights reserved.</p>
-          <p>
-            Follow us:
-            <a
-              href="https://instagram.com/vanylla.godzylla"
-              className="hover:text-pink-400 ml-1"
-            >
-              Instagram
-            </a>{' '}•
-            <a
-              href="#"
-              className={`ml-1 transition ${!isMobile ? 'hover:text-blue-400' : ''}`}
-            >
-              Facebook
-            </a>{' '}•
-            <a
-              href="https://www.youtube.com/@vanyllagodzylla1282"
-              className={`ml-1 transition ${!isMobile ? 'hover:text-red-500' : ''}`}
-            >
-              YouTube
-            </a>
-          </p>
-        </footer>
+      <section aria-label={`${title} photos`} className="max-w-6xl mx-auto px-6 py-16">
+        {credit && <p className="mb-6 text-center text-sm text-gray-300">Photos: {credit}</p>}
+        {items.length > 0 ? (
+          <PhotoGrid key={source} items={items} label={`${title} photos`} />
+        ) : (
+          <EmptyState title="Photos coming soon">
+            <p>We haven&rsquo;t posted photos from this show yet.</p>
+          </EmptyState>
+        )}
       </section>
 
-      {lightboxIndex !== null && (
-        <div
-          className="fixed inset-0 bg-black/90 z-50 flex flex-col items-center justify-center px-4"
-          onTouchStart={handleTouchStart}
-          onTouchEnd={handleTouchEnd}
-        >
-          <button
-            onClick={() => setLightboxIndex(null)}
-            className="absolute top-6 right-6 text-white text-4xl"
-          >
-            ×
-          </button>
-          <button
-            onClick={prevLightbox}
-            className="absolute left-4 top-1/2 transform -translate-y-1/2 text-white text-4xl px-4"
-          >
-            ‹
-          </button>
-          <img
-            src={photos[lightboxIndex].src}
-            alt="Full View"
-            className="max-h-[80vh] max-w-[90vw] rounded-xl shadow-xl"
-          />
-          <p className="mt-4 text-purple-300 text-center max-w-xl text-sm">{photos[lightboxIndex].caption}</p>
-          <button
-            onClick={nextLightbox}
-            className="absolute right-4 top-1/2 transform -translate-y-1/2 text-white text-4xl px-4"
-          >
-            ›
-          </button>
-        </div>
-      )}
-    </main>
+      <nav aria-label="More galleries" className="flex flex-wrap justify-center gap-4 px-6 pb-16">
+        <Link to="/gallery/photos" className={BTN_SECONDARY}>← All photo galleries</Link>
+        <Link to="/gallery/videos" className={BTN_SECONDARY}>Videos</Link>
+      </nav>
+    </div>
   );
 }
