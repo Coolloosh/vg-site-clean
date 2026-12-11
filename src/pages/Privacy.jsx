@@ -40,14 +40,15 @@ export default function Privacy() {
         <ul className="list-disc pl-6 space-y-3">
           <li>
             <strong>Fan list (email newsletter).</strong> Your email address, plus anything optional you choose to add
-            (such as first name or ZIP code) [[OWNER: list any other fields your sign-up forms ask for]]. Used to send
+            (first name and ZIP code on the fan-club page). Used to send
             news about releases, shows and merch. Stored with our email provider, Mailchimp (Intuit). We use double
             opt-in, so nothing is sent until you confirm, and every email has an unsubscribe link.
           </li>
           <li>
             <strong>Fan accounts (optional).</strong> If you create an account, we store your name, email address and
-            sign-in details with Google Firebase. Your profile may also hold a phone number and mailing address if you
-            enter them, plus your email-preferences choice. Passwords are handled by Firebase Authentication; we never
+            sign-in details with Google Firebase, plus your email-preferences choice. Earlier versions of the sign-up
+            form also asked for a phone number and mailing address; if you entered them, they are stored in your
+            profile and we&rsquo;ll delete them on request. Passwords are handled by Firebase Authentication; we never
             see them. [[OWNER: confirm whether accounts are shared with the VG Covers site.]]
           </li>
           <li>
@@ -59,7 +60,8 @@ export default function Privacy() {
           </li>
           <li>
             <strong>Contact and booking messages.</strong> When you use the contact or booking form, your name, email
-            and message are delivered to us by Formspree.
+            and message (and, for booking requests, the venue, city and date you enter) are delivered to us by
+            Formspree.
           </li>
           <li>
             <strong>Site analytics.</strong> We use Vercel Web Analytics and Speed Insights to count page views and
